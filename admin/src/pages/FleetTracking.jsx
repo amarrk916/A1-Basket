@@ -11,7 +11,7 @@ function FleetTracking() {
         try {
             setError("");
             setRefreshing(true);
-            const response = await fetch("http://localhost:5000/api/gps");
+            const response = await fetch("https://a1-basket-backend.onrender.com/api/gps");
             if (!response.ok) throw new Error("Failed to fetch GPS data");
             const data = await response.json();
             setGpsData(data);

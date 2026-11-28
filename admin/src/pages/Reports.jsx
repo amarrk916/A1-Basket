@@ -19,10 +19,10 @@ function Reports() {
             };
 
             const [pRes, oRes, vRes, procRes] = await Promise.all([
-                fetch("http://localhost:5000/api/products", { headers }),
-                fetch("http://localhost:5000/api/orders", { headers }),
-                fetch("http://localhost:5000/api/vehicles", { headers }),
-                fetch("http://localhost:5000/api/procurement", { headers }),
+                fetch("https://a1-basket-backend.onrender.com/api/products", { headers }),
+                fetch("https://a1-basket-backend.onrender.com/api/orders", { headers }),
+                fetch("https://a1-basket-backend.onrender.com/api/vehicles", { headers }),
+                fetch("https://a1-basket-backend.onrender.com/api/procurement", { headers }),
             ]);
 
             if (!pRes.ok || !oRes.ok || !vRes.ok || !procRes.ok) {

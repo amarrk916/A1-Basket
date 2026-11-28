@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 
-const API = "http://localhost:5000/api";
+const API = "https://a1-basket-backend.onrender.com/api";
 
 function Vehicles() {
     const [vehicles, setVehicles] = useState([]);

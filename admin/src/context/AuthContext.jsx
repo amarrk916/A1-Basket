@@ -23,7 +23,7 @@ export function AuthProvider({ children }) {
 
     async function login(email, password) {
         const response = await fetch(
-            "http://localhost:5000/api/auth/login",
+            "https://a1-basket-backend.onrender.com/api/auth/login",
             {
                 method: "POST",
                 headers: {

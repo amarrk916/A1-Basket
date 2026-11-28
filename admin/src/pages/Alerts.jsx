@@ -17,8 +17,8 @@ function Alerts() {
             };
 
             const [pRes, vRes] = await Promise.all([
-                fetch("http://localhost:5000/api/products", { headers }),
-                fetch("http://localhost:5000/api/vehicles", { headers }),
+                fetch("https://a1-basket-backend.onrender.com/api/products", { headers }),
+                fetch("https://a1-basket-backend.onrender.com/api/vehicles", { headers }),
             ]);
 
             if (!pRes.ok || !vRes.ok) throw new Error("Failed to fetch data");

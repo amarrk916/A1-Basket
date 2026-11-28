@@ -8,7 +8,7 @@ export default function CustomerOrders() {
         const fetchOrders = async () => {
             try {
                 const token = sessionStorage.getItem("ai_basket_token");
-                const response = await fetch("http://localhost:5000/api/orders", {
+                const response = await fetch("https://a1-basket-backend.onrender.com/api/orders", {
                     headers: { Authorization: `Bearer ${token}` }
                 });
                 const data = await response.json();

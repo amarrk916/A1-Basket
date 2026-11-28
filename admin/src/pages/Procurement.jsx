@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback, useMemo } from "react";
 
-const API = "http://localhost:5000/api";
+const API = "https://a1-basket-backend.onrender.com/api";
 const getToken = () => sessionStorage.getItem("ai_basket_token");
 
 async function apiRequest(path, options = {}) {

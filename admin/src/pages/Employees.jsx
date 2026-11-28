@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { useAuth } from "../context/AuthContext";
 
-const API_URL = "http://localhost:5000/api/employees";
+const API_URL = "https://a1-basket-backend.onrender.com/api/employees";
 
 function Employees() {
     const { token, logout } = useAuth();

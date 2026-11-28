@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { useAuth } from "../context/AuthContext";
 
-const API = "http://localhost:5000/api";
+const API = "https://a1-basket-backend.onrender.com/api";
 
 function Attendance() {
     const { token } = useAuth();

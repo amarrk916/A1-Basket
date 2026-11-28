@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
-const API = "http://localhost:5000/api";
+const API = "https://a1-basket-backend.onrender.com/api";
 
 const currency = (amount) =>
     new Intl.NumberFormat("en-IN", {

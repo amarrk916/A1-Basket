@@ -42,7 +42,7 @@ function Payroll() {
 
     const fetchEmployees = useCallback(async () => {
         try {
-            const data = await apiRequest("http://localhost:5000/api/employees");
+            const data = await apiRequest("https://a1-basket-backend.onrender.com/api/employees");
             setEmployees(Array.isArray(data) ? data : []);
         } catch (error) {
             console.error("Failed to fetch employees:", error);
@@ -51,7 +51,7 @@ function Payroll() {
 
     const fetchPayrolls = useCallback(async () => {
         try {
-            const data = await apiRequest("http://localhost:5000/api/payroll");
+            const data = await apiRequest("https://a1-basket-backend.onrender.com/api/payroll");
             setPayrolls(Array.isArray(data) ? data : []);
         } catch (error) {
             console.error("Failed to fetch payroll:", error);
@@ -97,7 +97,7 @@ function Payroll() {
         try {
             setSaving(true);
 
-            const data = await apiRequest("http://localhost:5000/api/payroll", {
+            const data = await apiRequest("https://a1-basket-backend.onrender.com/api/payroll", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -122,7 +122,7 @@ function Payroll() {
 
     const markAsPaid = async (payroll) => {
         try {
-            const data = await apiRequest(`http://localhost:5000/api/payroll/${payroll._id}/pay`, {
+            const data = await apiRequest(`https://a1-basket-backend.onrender.com/api/payroll/${payroll._id}/pay`, {
                 method: "PATCH"
             });
 
