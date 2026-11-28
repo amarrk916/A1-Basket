@@ -1,5 +1,5 @@
 // customer/src/api/client.js
-const BASE_URL = "http://localhost:5000/api";
+const BASE_URL = "https://a1-basket-backend.onrender.com/api";
 
 export const apiRequest = async (endpoint, options = {}) => {
     // 1. Get the token from local storage
