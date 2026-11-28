@@ -1,0 +1,231 @@
+import { useEffect, useState } from "react";
+
+function FleetTracking() {
+    const [gpsData, setGpsData] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [refreshing, setRefreshing] = useState(false);
+    const [error, setError] = useState("");
+    const [searchTerm, setSearchTerm] = useState("");
+
+    const fetchGPSData = async () => {
+        try {
+            setError("");
+            setRefreshing(true);
+            const response = await fetch("http://localhost:5000/api/gps");
+            if (!response.ok) throw new Error("Failed to fetch GPS data");
+            const data = await response.json();
+            setGpsData(data);
+        } catch (err) {
+            console.error(err);
+            setError("Unable to load GPS data. Please try again.");
+        } finally {
+            setLoading(false);
+            setRefreshing(false);
+        }
+    };
+
+    useEffect(() => {
+        fetchGPSData();
+        const interval = setInterval(fetchGPSData, 5000);
+        return () => clearInterval(interval);
+    }, []);
+
+    const formatTime = (timestamp) => {
+        if (!timestamp) return "-";
+        return new Date(timestamp).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
+    };
+
+    const filteredGPS = gpsData.filter((gps) => {
+        const vehicle = gps.vehicle || {};
+        const driver = vehicle.driver || {};
+        const search = searchTerm.toLowerCase();
+        return (
+            vehicle.vehicleId?.toLowerCase().includes(search) ||
+            vehicle.registrationNumber?.toLowerCase().includes(search) ||
+            vehicle.type?.toLowerCase().includes(search) ||
+            driver.name?.toLowerCase().includes(search)
+        );
+    });
+
+    const activeVehicles = gpsData.filter((gps) => gps.vehicle?.status?.toLowerCase() === "active").length;
+    const movingVehicles = gpsData.filter((gps) => Number(gps.speed) > 0).length;
+    const idleVehicles = gpsData.filter((gps) => Number(gps.speed) === 0).length;
+
+    return (
+        <div className="standard-page-wrapper">
+            <div className="standard-page-content">
+
+                {/* HEADER */}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '30px' }}>
+                    <div>
+                        <span style={{ color: 'var(--green)', fontSize: '11px', fontWeight: '800', letterSpacing: '1.5px', textTransform: 'uppercase', marginBottom: '8px', display: 'block' }}>
+                            Fleet / Live Tracking
+                        </span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+                            <h1 style={{ margin: 0, fontFamily: 'Manrope, sans-serif', fontSize: '32px', letterSpacing: '-1.2px', color: 'var(--text)' }}>
+                                Fleet Tracking
+                            </h1>
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '6px 12px', background: '#e8f5ed', color: 'var(--green)', borderRadius: '20px', fontSize: '11px', fontWeight: '800' }}>
+                                <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--green)', animation: 'pulse 2s infinite' }}></span>
+                                LIVE
+                            </span>
+                        </div>
+                        <p style={{ margin: '8px 0 0', color: 'var(--text-light)', fontSize: '15px' }}>
+                            Monitor your fleet and track vehicle locations in real time.
+                        </p>
+                    </div>
+                    <button className="primary-button" onClick={fetchGPSData} disabled={refreshing} style={{ flexShrink: 0 }}>
+                        {refreshing ? "Refreshing..." : "↻ Refresh"}
+                    </button>
+                </div>
+
+                {error && (
+                    <div className="dashboard-error" role="alert">
+                        <span>{error}</span>
+                        <button onClick={fetchGPSData}>Try again</button>
+                    </div>
+                )}
+
+                {/* STATS */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '20px', marginBottom: '30px' }}>
+                    <div style={{ background: 'white', border: '1px solid var(--border)', borderRadius: '16px', padding: '24px', display: 'flex', alignItems: 'center', gap: '16px' }}>
+                        <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: '#eaf1ff', color: '#3b76bd', display: 'grid', placeItems: 'center', fontSize: '20px' }}>📍</div>
+                        <div>
+                            <span style={{ display: 'block', color: 'var(--text-light)', fontSize: '13px', fontWeight: '600' }}>Total Records</span>
+                            <div style={{ fontSize: '24px', fontWeight: '800', color: 'var(--text)' }}>{gpsData.length}</div>
+                        </div>
+                    </div>
+                    <div style={{ background: 'white', border: '1px solid var(--border)', borderRadius: '16px', padding: '24px', display: 'flex', alignItems: 'center', gap: '16px' }}>
+                        <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: '#e8f5ed', color: 'var(--green)', display: 'grid', placeItems: 'center', fontSize: '20px' }}>🚛</div>
+                        <div>
+                            <span style={{ display: 'block', color: 'var(--text-light)', fontSize: '13px', fontWeight: '600' }}>Active Vehicles</span>
+                            <div style={{ fontSize: '24px', fontWeight: '800', color: 'var(--text)' }}>{activeVehicles}</div>
+                        </div>
+                    </div>
+                    <div style={{ background: 'white', border: '1px solid var(--border)', borderRadius: '16px', padding: '24px', display: 'flex', alignItems: 'center', gap: '16px' }}>
+                        <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: '#e6f7ed', color: '#16834b', display: 'grid', placeItems: 'center', fontSize: '20px' }}>🟢</div>
+                        <div>
+                            <span style={{ display: 'block', color: 'var(--text-light)', fontSize: '13px', fontWeight: '600' }}>Moving</span>
+                            <div style={{ fontSize: '24px', fontWeight: '800', color: 'var(--text)' }}>{movingVehicles}</div>
+                        </div>
+                    </div>
+                    <div style={{ background: 'white', border: '1px solid var(--border)', borderRadius: '16px', padding: '24px', display: 'flex', alignItems: 'center', gap: '16px' }}>
+                        <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: '#fff3e5', color: '#d48a27', display: 'grid', placeItems: 'center', fontSize: '20px' }}>⏸️</div>
+                        <div>
+                            <span style={{ display: 'block', color: 'var(--text-light)', fontSize: '13px', fontWeight: '600' }}>Idle</span>
+                            <div style={{ fontSize: '24px', fontWeight: '800', color: 'var(--text)' }}>{idleVehicles}</div>
+                        </div>
+                    </div>
+                </div>
+
+                {/* TABLE */}
+                <section style={{ background: 'white', border: '1px solid var(--border)', borderRadius: '18px', overflow: 'hidden' }}>
+                    
+                    <div style={{ padding: '20px', borderBottom: '1px solid var(--border)', display: 'flex', flexWrap: 'wrap', gap: '16px', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', background: '#fbfcfb', border: '1px solid var(--border)', padding: '0 16px', height: '44px', borderRadius: '12px', flex: '1 1 300px', maxWidth: '400px' }}>
+                            <span style={{ color: '#9aa49f', fontSize: '18px' }}>⌕</span>
+                            <input
+                                type="text"
+                                placeholder="Search vehicle, registration or driver..."
+                                value={searchTerm}
+                                onChange={(e) => setSearchTerm(e.target.value)}
+                                style={{ border: 'none', background: 'transparent', outline: 'none', width: '100%', height: '100%', fontSize: '13px' }}
+                            />
+                        </div>
+                    </div>
+
+                    {loading ? (
+                        <div style={{ padding: '50px', textAlign: 'center', color: 'var(--text-light)' }}>Loading GPS data...</div>
+                    ) : filteredGPS.length === 0 ? (
+                        <div style={{ padding: '50px', textAlign: 'center' }}>
+                            <div style={{ fontSize: '24px', marginBottom: '10px' }}>📍</div>
+                            <h3 style={{ margin: 0, color: 'var(--text)' }}>No GPS records</h3>
+                            <p style={{ color: 'var(--text-light)', fontSize: '13px' }}>There are no matching vehicles or no GPS data available.</p>
+                        </div>
+                    ) : (
+                        <div style={{ overflowX: 'auto' }}>
+                            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: '1000px' }}>
+                                <thead>
+                                    <tr style={{ background: '#f7faf8', borderBottom: '1px solid var(--border)' }}>
+                                        <th style={{ padding: '16px 20px', fontSize: '11px', fontWeight: '800', textTransform: 'uppercase', color: 'var(--text-light)', letterSpacing: '0.5px' }}>VEHICLE</th>
+                                        <th style={{ padding: '16px 20px', fontSize: '11px', fontWeight: '800', textTransform: 'uppercase', color: 'var(--text-light)', letterSpacing: '0.5px' }}>TYPE / REG</th>
+                                        <th style={{ padding: '16px 20px', fontSize: '11px', fontWeight: '800', textTransform: 'uppercase', color: 'var(--text-light)', letterSpacing: '0.5px' }}>DRIVER</th>
+                                        <th style={{ padding: '16px 20px', fontSize: '11px', fontWeight: '800', textTransform: 'uppercase', color: 'var(--text-light)', letterSpacing: '0.5px' }}>LOCATION</th>
+                                        <th style={{ padding: '16px 20px', fontSize: '11px', fontWeight: '800', textTransform: 'uppercase', color: 'var(--text-light)', letterSpacing: '0.5px' }}>SPEED</th>
+                                        <th style={{ padding: '16px 20px', fontSize: '11px', fontWeight: '800', textTransform: 'uppercase', color: 'var(--text-light)', letterSpacing: '0.5px' }}>STATUS</th>
+                                        <th style={{ padding: '16px 20px', fontSize: '11px', fontWeight: '800', textTransform: 'uppercase', color: 'var(--text-light)', letterSpacing: '0.5px' }}>LAST UPDATED</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {filteredGPS.map((gps) => {
+                                        const vehicle = gps.vehicle || {};
+                                        const driver = vehicle.driver || {};
+                                        const speed = Number(gps.speed || 0);
+                                        const isMoving = speed > 0;
+                                        const isActive = vehicle.status?.toLowerCase() === "active";
+
+                                        return (
+                                            <tr key={gps._id} style={{ borderBottom: '1px solid #edf1ee' }}>
+                                                <td style={{ padding: '16px 20px' }}>
+                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                                        <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: '#edf1ff', color: '#465fe5', display: 'grid', placeItems: 'center', fontSize: '16px' }}>
+                                                            🚚
+                                                        </div>
+                                                        <span style={{ fontWeight: '700', color: 'var(--text)' }}>{vehicle.vehicleId || "-"}</span>
+                                                    </div>
+                                                </td>
+                                                <td style={{ padding: '16px 20px' }}>
+                                                    <div style={{ color: 'var(--text)', fontSize: '13px', fontWeight: '600' }}>{vehicle.registrationNumber || "-"}</div>
+                                                    <div style={{ color: 'var(--text-light)', fontSize: '11px', marginTop: '2px' }}>{vehicle.type || "-"}</div>
+                                                </td>
+                                                <td style={{ padding: '16px 20px', color: 'var(--text)' }}>{driver.name || "Not Assigned"}</td>
+                                                <td style={{ padding: '16px 20px' }}>
+                                                    <div style={{ color: 'var(--text)', fontSize: '13px', fontWeight: '600' }}>Lat: {Number(gps.latitude).toFixed(5)}</div>
+                                                    <div style={{ color: 'var(--text-light)', fontSize: '11px', marginTop: '2px' }}>Lng: {Number(gps.longitude).toFixed(5)}</div>
+                                                </td>
+                                                <td style={{ padding: '16px 20px' }}>
+                                                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: '800', color: isMoving ? 'var(--green)' : 'var(--text-light)', fontSize: '14px' }}>
+                                                        {isMoving && <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'var(--green)' }}></span>}
+                                                        {speed} km/h
+                                                    </span>
+                                                </td>
+                                                <td style={{ padding: '16px 20px' }}>
+                                                    <span style={{ padding: '6px 10px', background: isActive ? '#e8f5ed' : '#f4f7f5', color: isActive ? 'var(--green)' : 'var(--text-light)', borderRadius: '20px', fontSize: '11px', fontWeight: '700' }}>
+                                                        {vehicle.status || "Unknown"}
+                                                    </span>
+                                                </td>
+                                                <td style={{ padding: '16px 20px', color: 'var(--text-light)', fontSize: '12px' }}>
+                                                    {formatTime(gps.timestamp)}
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+
+                    <div style={{ padding: '16px 20px', borderTop: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: 'var(--text-light)', fontWeight: '600' }}>
+                        <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                            <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--green)', animation: 'pulse 2s infinite' }}></span>
+                            Live GPS monitoring
+                        </span>
+                        <span>Auto-refreshes every 5 seconds</span>
+                    </div>
+                </section>
+
+                {/* Add pulse animation inline for the live badge */}
+                <style>{`
+                    @keyframes pulse {
+                        0% { transform: scale(0.95); opacity: 0.8; }
+                        50% { transform: scale(1.1); opacity: 1; }
+                        100% { transform: scale(0.95); opacity: 0.8; }
+                    }
+                `}</style>
+
+            </div>
+        </div>
+    );
+}
+
+export default FleetTracking;

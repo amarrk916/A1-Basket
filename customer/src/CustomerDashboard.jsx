@@ -1,0 +1,277 @@
+import { useEffect, useState } from "react";
+import { apiRequest } from "./api/client";
+
+// Helper to load Razorpay Script dynamically
+const loadRazorpayScript = () => {
+    return new Promise((resolve) => {
+        if (window.Razorpay) {
+            resolve(true);
+            return;
+        }
+        const script = document.createElement("script");
+        script.src = "https://checkout.razorpay.com/v1/checkout.js";
+        script.onload = () => resolve(true);
+        script.onerror = () => resolve(false);
+        document.body.appendChild(script);
+    });
+};
+
+export default function CustomerDashboard({ cart, setCart }) {
+    const [products, setProducts] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState(null);
+    const [showCheckout, setShowCheckout] = useState(false);
+    const [address, setAddress] = useState("");
+    const [paymentMethod, setPaymentMethod] = useState("COD"); // "COD" or "ONLINE"
+    const [placingOrder, setPlacingOrder] = useState(false);
+
+    useEffect(() => {
+        const fetchProducts = async () => {
+            try {
+                const data = await apiRequest("/products"); 
+                setProducts(data); 
+                setLoading(false);
+            } catch (err) {
+                console.error("Error fetching products:", err);
+                setError("Failed to load products. Please try again later.");
+                setLoading(false);
+            }
+        };
+        fetchProducts();
+    }, []);
+
+    const addToCart = (product) => {
+        setCart((prev) => {
+            const existing = prev.find(item => item._id === product._id);
+            if (existing) {
+                return prev.map(item => item._id === product._id ? { ...item, qty: item.qty + 1 } : item);
+            }
+            return [...prev, { ...product, qty: 1 }];
+        });
+    };
+
+    const removeFromCart = (id) => {
+        setCart((prev) => prev.filter(item => item._id !== id));
+    };
+
+    const cartTotal = cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
+
+    // UPDATED: Now maps the cart to match the backend Order Schema
+    const saveOrderToDatabase = async (paymentStatus, method) => {
+        try {
+            // Map cart items to match the exact structure your backend expects
+            const formattedItems = cart.map(item => ({
+                productId: item._id,
+                quantity: item.qty,
+                price: item.price
+            }));
+
+            await apiRequest("/orders", {
+                method: "POST",
+                body: JSON.stringify({
+                    customer: "Test Customer", // We will replace this with real user later
+                    items: formattedItems,
+                    totalAmount: cartTotal,
+                    address: address, 
+                    paymentStatus: paymentStatus,
+                    paymentMethod: method === "ONLINE" ? "RAZORPAY" : "COD"
+                })
+            });
+            
+            alert(`Order placed successfully for ₹${cartTotal.toFixed(2)}!\nPayment: ${method}`);
+            setCart([]);
+            setShowCheckout(false);
+            setAddress("");
+        } catch (err) {
+            console.error("Backend Order Save Error:", err);
+            alert("Payment went through, but database save failed: " + err.message);
+        }
+    };
+
+    const handlePlaceOrder = async (e) => {
+        e.preventDefault();
+        setPlacingOrder(true);
+        
+        try {
+            if (paymentMethod === "COD") {
+                await saveOrderToDatabase("PENDING", "COD");
+            } 
+            else if (paymentMethod === "ONLINE") {
+                const isScriptLoaded = await loadRazorpayScript();
+                if (!isScriptLoaded) {
+                    alert("Razorpay SDK failed to load. Are you online?");
+                    setPlacingOrder(false);
+                    return;
+                }
+
+                const paymentOrder = await apiRequest("/payment/create-order", {
+                    method: "POST",
+                    body: JSON.stringify({ amount: cartTotal })
+                });
+
+                const options = {
+                    key: "rzp_test_U5EnLfvN6Uz18X", // Your Key ID
+                    amount: paymentOrder.amount,
+                    currency: paymentOrder.currency,
+                    name: "AI Basket Store",
+                    description: "Grocery Purchase",
+                    order_id: paymentOrder.id,
+                    handler: async function (response) {
+                        try {
+                            // Verify Payment
+                            await apiRequest("/payment/verify-payment", {
+                                method: "POST",
+                                body: JSON.stringify({
+                                    razorpay_order_id: response.razorpay_order_id,
+                                    razorpay_payment_id: response.razorpay_payment_id,
+                                    razorpay_signature: response.razorpay_signature,
+                                })
+                            });
+
+                            // Save Order
+                            await saveOrderToDatabase("PAID", "ONLINE");
+                        } catch (err) {
+                            alert("Payment verification failed: " + err.message);
+                        } finally {
+                            setPlacingOrder(false);
+                        }
+                    },
+                    prefill: {
+                        name: "Customer",
+                        email: "customer@example.com",
+                    },
+                    theme: {
+                        color: "#2e7d32",
+                    },
+                    modal: {
+                        ondismiss: function() {
+                            setPlacingOrder(false); // Reset loading if user closes popup
+                        }
+                    }
+                };
+
+                const rzp = new window.Razorpay(options);
+                rzp.open();
+            }
+        } catch (err) {
+            alert("Failed to place order: " + err.message);
+            setPlacingOrder(false);
+        }
+    };
+
+    if (loading) return <div style={{ padding: '50px', textAlign: 'center', color: 'var(--text-light)' }}>Loading catalog from backend...</div>;
+    if (error) return <div style={{ padding: '50px', textAlign: 'center', color: 'red' }}>{error}</div>;
+
+    return (
+        <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '30px' }}>
+                <div>
+                    <h2 style={{ fontFamily: 'Manrope, sans-serif', fontSize: '32px', margin: '0 0 10px', letterSpacing: '-1px' }}>Fresh Products</h2>
+                    <p style={{ color: 'var(--text-light)', margin: 0 }}>Add items to your cart and checkout instantly.</p>
+                </div>
+                
+                {cart.length > 0 && (
+                    <div style={{ background: 'white', padding: '16px 24px', borderRadius: '16px', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: '24px', boxShadow: '0 10px 30px rgba(0,0,0,0.05)' }}>
+                        <div>
+                            <span style={{ display: 'block', fontSize: '12px', color: 'var(--text-light)', fontWeight: '600' }}>Cart Total</span>
+                            <span style={{ fontSize: '20px', fontWeight: '800', color: 'var(--text)' }}>₹{cartTotal.toFixed(2)}</span>
+                        </div>
+                        <button onClick={() => setShowCheckout(true)} className="primary-button" style={{ height: '44px' }}>Checkout →</button>
+                    </div>
+                )}
+            </div>
+
+            {products.length === 0 ? (
+                <div style={{ padding: '50px', textAlign: 'center', background: 'white', borderRadius: '16px', border: '1px solid var(--border)' }}>
+                    <h3 style={{ margin: '0 0 10px', color: 'var(--text-light)' }}>No products found</h3>
+                    <p style={{ margin: 0, color: 'var(--text-light)' }}>Your database might be empty.</p>
+                </div>
+            ) : (
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '24px' }}>
+                    {products.map(product => (
+                        <div key={product._id} style={{ background: 'white', borderRadius: '16px', border: '1px solid var(--border)', overflow: 'hidden', transition: 'transform 0.2s', display: 'flex', flexDirection: 'column' }}>
+                            <div style={{ height: '180px', background: '#f4f7f5', display: 'grid', placeItems: 'center', fontSize: '40px' }}>
+                                {product.image ? <img src={product.image} alt={product.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : "🛍️"}
+                            </div>
+                            <div style={{ padding: '20px', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                                <div>
+                                    <h3 style={{ margin: '0 0 6px', fontSize: '16px', fontWeight: '700' }}>{product.name}</h3>
+                                    <p style={{ margin: '0 0 16px', fontSize: '13px', color: 'var(--text-light)' }}>{product.category || "General"}</p>
+                                </div>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                    <span style={{ fontSize: '20px', fontWeight: '800', color: 'var(--green)' }}>₹{product.price}</span>
+                                    <button onClick={() => addToCart(product)} style={{ background: '#e8f5ed', color: 'var(--green)', border: 'none', padding: '8px 16px', borderRadius: '8px', fontWeight: '700', cursor: 'pointer', fontSize: '13px' }}>
+                                        + Add
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            )}
+
+            {showCheckout && (
+                <div style={{ position: 'fixed', inset: 0, background: 'rgba(17,30,24,0.4)', backdropFilter: 'blur(4px)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
+                    <div style={{ background: 'white', width: '100%', maxWidth: '500px', borderRadius: '20px', padding: '30px' }}>
+                        <h2 style={{ margin: '0 0 20px', fontFamily: 'Manrope, sans-serif' }}>Review Your Order</h2>
+                        
+                        <div style={{ maxHeight: '200px', overflowY: 'auto', marginBottom: '20px', borderBottom: '1px solid var(--border)', paddingBottom: '20px' }}>
+                            {cart.map(item => (
+                                <div key={item._id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                                    <div>
+                                        <div style={{ fontWeight: '600', fontSize: '14px' }}>{item.name}</div>
+                                        <div style={{ fontSize: '12px', color: 'var(--text-light)' }}>Qty: {item.qty} × ₹{item.price}</div>
+                                    </div>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                                        <strong style={{ fontSize: '14px' }}>₹{item.qty * item.price}</strong>
+                                        <button onClick={() => removeFromCart(item._id)} style={{ background: '#ffeded', color: '#c34747', border: 'none', borderRadius: '6px', padding: '4px 8px', cursor: 'pointer', fontSize: '11px', fontWeight: '700' }}>Remove</button>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+
+                        <form onSubmit={handlePlaceOrder}>
+                            <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '700', color: '#35483f' }}>Delivery Address</label>
+                            <textarea 
+                                required 
+                                value={address} 
+                                onChange={(e) => setAddress(e.target.value)}
+                                placeholder="Enter your full delivery address..."
+                                style={{ width: '100%', height: '80px', padding: '12px', borderRadius: '10px', border: '1px solid var(--border)', marginBottom: '20px', resize: 'none' }}
+                            />
+
+                            {/* PAYMENT METHOD SELECTION */}
+                            <label style={{ display: 'block', marginBottom: '10px', fontSize: '13px', fontWeight: '700', color: '#35483f' }}>Payment Method</label>
+                            <div style={{ display: 'flex', gap: '12px', marginBottom: '20px' }}>
+                                <div 
+                                    onClick={() => setPaymentMethod("COD")}
+                                    style={{ flex: 1, padding: '12px', border: `2px solid ${paymentMethod === "COD" ? 'var(--green)' : 'var(--border)'}`, borderRadius: '10px', cursor: 'pointer', textAlign: 'center', fontWeight: '600', background: paymentMethod === "COD" ? '#f4f9f6' : 'white' }}
+                                >
+                                    Cash on Delivery
+                                </div>
+                                <div 
+                                    onClick={() => setPaymentMethod("ONLINE")}
+                                    style={{ flex: 1, padding: '12px', border: `2px solid ${paymentMethod === "ONLINE" ? 'var(--green)' : 'var(--border)'}`, borderRadius: '10px', cursor: 'pointer', textAlign: 'center', fontWeight: '600', background: paymentMethod === "ONLINE" ? '#f4f9f6' : 'white' }}
+                                >
+                                    Pay Online
+                                </div>
+                            </div>
+
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+                                <span style={{ fontSize: '14px', fontWeight: '600', color: 'var(--text-light)' }}>Total to Pay</span>
+                                <span style={{ fontSize: '24px', fontWeight: '800', color: 'var(--green)' }}>₹{cartTotal.toFixed(2)}</span>
+                            </div>
+
+                            <div style={{ display: 'flex', gap: '12px' }}>
+                                <button type="button" onClick={() => setShowCheckout(false)} style={{ flex: 1, height: '48px', borderRadius: '10px', border: '1px solid var(--border)', background: 'white', fontWeight: '600', cursor: 'pointer' }}>Cancel</button>
+                                <button type="submit" disabled={placingOrder} className="primary-button" style={{ flex: 2, height: '48px' }}>
+                                    {placingOrder ? "Processing..." : paymentMethod === "ONLINE" ? "Pay Now" : "Place Order"}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+}
