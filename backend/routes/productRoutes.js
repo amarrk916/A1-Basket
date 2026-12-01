@@ -6,6 +6,9 @@ const {
     allowRoles
 } = require("../middleware/authMiddleware");
 
+// Import the Cloudinary upload config
+const { upload } = require("../config/cloudinary");
+
 const router = express.Router();
 
 // Calculate stock status automatically
@@ -67,6 +70,20 @@ router.get("/:id", async (req, res) => {
 // Apply protection middleware to all routes below this line
 router.use(authenticateToken);
 router.use(allowRoles("OWNER", "ADMIN"));
+
+// IMAGE UPLOAD ROUTE
+// Notice we use upload.single("image") middleware here
+router.post("/upload", upload.single("image"), async (req, res) => {
+    try {
+        if (!req.file) {
+            return res.status(400).json({ message: "No image provided" });
+        }
+        // Cloudinary returns the secure URL in req.file.path
+        res.status(200).json({ imageUrl: req.file.path });
+    } catch (error) {
+        res.status(500).json({ message: "Image upload failed", error: error.message });
+    }
+});
 
 // ADD product
 router.post("/", async (req, res) => {

@@ -48,6 +48,7 @@ function Products() {
     const [editingProduct, setEditingProduct] = useState(null);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
+    const [uploadingImage, setUploadingImage] = useState(false);
     const [error, setError] = useState("");
     const [form, setForm] = useState(emptyForm);
 
@@ -128,6 +129,40 @@ function Products() {
         setForm((previous) => ({ ...previous, [name]: value }));
     };
 
+    // --- NEW: Image Upload Handler ---
+    const handleImageUpload = async (event) => {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        setUploadingImage(true);
+        const formData = new FormData();
+        formData.append("image", file);
+
+        try {
+            const response = await fetch(`${API}/products/upload`, {
+                method: "POST",
+                headers: {
+                    Authorization: `Bearer ${getToken()}`
+                },
+                body: formData
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.message || "Upload failed");
+            }
+
+            // Save the Cloudinary URL to the form state
+            setForm((prev) => ({ ...prev, image: data.imageUrl }));
+        } catch (err) {
+            console.error("Image upload error:", err);
+            alert(err.message || "Failed to upload image.");
+        } finally {
+            setUploadingImage(false);
+        }
+    };
+
     const openAddModal = () => {
         setEditingProduct(null);
         setForm(emptyForm);
@@ -160,7 +195,7 @@ function Products() {
                 quantity: Number(form.quantity),
                 minimumStock: Number(form.minimumStock),
                 expiryDate: form.expiryDate || undefined,
-                image: form.image.trim()
+                image: form.image
             };
 
             if (!payload.name || !payload.category || !Number.isFinite(payload.price) || !Number.isFinite(payload.quantity) || !Number.isFinite(payload.minimumStock) || payload.price < 0 || payload.quantity < 0 || payload.minimumStock < 0) {
@@ -435,15 +470,30 @@ function Products() {
                                         <input type="date" name="expiryDate" value={form.expiryDate} onChange={handleChange} style={{ width: '100%', height: '44px', padding: '0 12px', borderRadius: '10px', border: '1px solid var(--border)' }} />
                                     </div>
 
-                                    <div style={{ gridColumn: '1 / -1' }}>
-                                        <label style={{ display: 'block', marginBottom: '8px', fontSize: '12px', fontWeight: '700', color: '#59675f' }}>Product image URL (Optional)</label>
-                                        <input name="image" value={form.image} onChange={handleChange} placeholder="https://..." style={{ width: '100%', height: '44px', padding: '0 12px', borderRadius: '10px', border: '1px solid var(--border)' }} />
+                                    {/* NEW IMAGE UPLOAD FIELD */}
+                                    <div style={{ gridColumn: '1 / -1', padding: '16px', border: '1px dashed var(--border)', borderRadius: '12px', background: '#fbfcfb' }}>
+                                        <label style={{ display: 'block', marginBottom: '8px', fontSize: '12px', fontWeight: '700', color: '#59675f' }}>Product Image</label>
+                                        <input 
+                                            type="file" 
+                                            accept="image/*" 
+                                            onChange={handleImageUpload} 
+                                            disabled={uploadingImage}
+                                            style={{ width: '100%', fontSize: '13px' }} 
+                                        />
+                                        {uploadingImage && <p style={{ fontSize: '12px', color: 'var(--green)', margin: '8px 0 0' }}>Uploading image to Cloudinary...</p>}
+                                        
+                                        {form.image && (
+                                            <div style={{ marginTop: '12px', display: 'flex', alignItems: 'center', gap: '12px' }}>
+                                                <img src={form.image} alt="Preview" style={{ width: '60px', height: '60px', borderRadius: '8px', objectFit: 'cover', border: '1px solid var(--border)' }} />
+                                                <span style={{ fontSize: '12px', color: 'var(--text-light)' }}>Image ready</span>
+                                            </div>
+                                        )}
                                     </div>
                                 </div>
 
                                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', borderTop: '1px solid var(--border)', paddingTop: '20px' }}>
-                                    <button type="button" onClick={() => setShowModal(false)} disabled={saving} style={{ height: '44px', padding: '0 20px', borderRadius: '10px', border: '1px solid var(--border)', background: 'white', fontWeight: '600', cursor: 'pointer' }}>Cancel</button>
-                                    <button type="submit" className="primary-button" disabled={saving} style={{ height: '44px' }}>
+                                    <button type="button" onClick={() => setShowModal(false)} disabled={saving || uploadingImage} style={{ height: '44px', padding: '0 20px', borderRadius: '10px', border: '1px solid var(--border)', background: 'white', fontWeight: '600', cursor: 'pointer' }}>Cancel</button>
+                                    <button type="submit" className="primary-button" disabled={saving || uploadingImage} style={{ height: '44px' }}>
                                         {saving ? "Saving..." : editingProduct ? "Save changes" : "Add product"}
                                     </button>
                                 </div>
