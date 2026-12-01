@@ -10,7 +10,6 @@ export default function CustomerOrders() {
         const fetchOrders = async () => {
             try {
                 const data = await apiRequest("/orders");
-                // Ensure we are setting an array
                 setOrders(Array.isArray(data) ? data : []);
                 setLoading(false);
             } catch (err) {
@@ -25,7 +24,7 @@ export default function CustomerOrders() {
     const getStatusStep = (status) => {
         const steps = ["PLACED", "PACKED", "OUT FOR DELIVERY", "DELIVERED"];
         const index = steps.indexOf(status);
-        return index >= 0 ? index : 0; // Default to 0 if status is unknown
+        return index >= 0 ? index : 0; 
     };
 
     if (loading) return <div style={{ padding: '50px', textAlign: 'center', color: 'var(--text-light)' }}>Loading your orders...</div>;
@@ -43,14 +42,15 @@ export default function CustomerOrders() {
                 </div>
             ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                    {orders.map(order => {
+                    {orders.map((order, index) => {
                         // Safeguards
                         const currentStep = getStatusStep(order?.status);
                         const orderDate = order?.orderDate || order?.createdAt;
                         const displayDate = orderDate ? new Date(orderDate).toLocaleDateString() : "Unknown Date";
                         
                         return (
-                            <div key={order?._id || Math.random()} style={{ background: 'white', borderRadius: '16px', border: '1px solid var(--border)', padding: '30px' }}>
+                            // FIX: Replaced Math.random() with index. Math.random() breaks React!
+                            <div key={order?._id || `order-${index}`} style={{ background: 'white', borderRadius: '16px', border: '1px solid var(--border)', padding: '30px' }}>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
                                     <div>
                                         <h3 style={{ margin: '0 0 6px', fontSize: '18px', fontFamily: 'Manrope, sans-serif' }}>{order?.orderId || "Order"}</h3>
@@ -69,12 +69,12 @@ export default function CustomerOrders() {
                                     <div style={{ position: 'absolute', top: '12px', left: 0, right: 0, height: '2px', background: '#edf1ee', zIndex: 0 }}></div>
                                     <div style={{ position: 'absolute', top: '12px', left: 0, width: `${(currentStep / 3) * 100}%`, height: '2px', background: 'var(--green)', zIndex: 0, transition: 'width 0.3s' }}></div>
 
-                                    {["Placed", "Packed", "Out for Delivery", "Delivered"].map((step, index) => (
+                                    {["Placed", "Packed", "Out for Delivery", "Delivered"].map((step, stepIndex) => (
                                         <div key={step} style={{ zIndex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
-                                            <div style={{ width: '26px', height: '26px', borderRadius: '50%', background: index <= currentStep ? 'var(--green)' : '#edf1ee', color: index <= currentStep ? 'white' : 'var(--text-light)', display: 'grid', placeItems: 'center', fontSize: '12px', fontWeight: '800' }}>
-                                                {index <= currentStep ? "✓" : index + 1}
+                                            <div style={{ width: '26px', height: '26px', borderRadius: '50%', background: stepIndex <= currentStep ? 'var(--green)' : '#edf1ee', color: stepIndex <= currentStep ? 'white' : 'var(--text-light)', display: 'grid', placeItems: 'center', fontSize: '12px', fontWeight: '800' }}>
+                                                {stepIndex <= currentStep ? "✓" : stepIndex + 1}
                                             </div>
-                                            <span style={{ fontSize: '11px', fontWeight: '600', color: index <= currentStep ? 'var(--text)' : 'var(--text-light)' }}>{step}</span>
+                                            <span style={{ fontSize: '11px', fontWeight: '600', color: stepIndex <= currentStep ? 'var(--text)' : 'var(--text-light)' }}>{step}</span>
                                         </div>
                                     ))}
                                 </div>
