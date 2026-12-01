@@ -22,7 +22,7 @@ export default function CustomerDashboard({ cart, setCart }) {
     const [error, setError] = useState(null);
     const [showCheckout, setShowCheckout] = useState(false);
     const [address, setAddress] = useState("");
-    const [paymentMethod, setPaymentMethod] = useState("COD"); // "COD" or "ONLINE"
+    const [paymentMethod, setPaymentMethod] = useState("COD");
     const [placingOrder, setPlacingOrder] = useState(false);
 
     useEffect(() => {
@@ -56,10 +56,8 @@ export default function CustomerDashboard({ cart, setCart }) {
 
     const cartTotal = cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
 
-    // UPDATED: Now maps the cart to match the backend Order Schema
     const saveOrderToDatabase = async (paymentStatus, method) => {
         try {
-            // Map cart items to match the exact structure your backend expects
             const formattedItems = cart.map(item => ({
                 productId: item._id,
                 quantity: item.qty,
@@ -69,7 +67,7 @@ export default function CustomerDashboard({ cart, setCart }) {
             await apiRequest("/orders", {
                 method: "POST",
                 body: JSON.stringify({
-                    customer: "Test Customer", // We will replace this with real user later
+                    customer: "Test Customer",
                     items: formattedItems,
                     totalAmount: cartTotal,
                     address: address, 
@@ -118,7 +116,6 @@ export default function CustomerDashboard({ cart, setCart }) {
                     order_id: paymentOrder.id,
                     handler: async function (response) {
                         try {
-                            // Verify Payment
                             await apiRequest("/payment/verify-payment", {
                                 method: "POST",
                                 body: JSON.stringify({
@@ -128,7 +125,6 @@ export default function CustomerDashboard({ cart, setCart }) {
                                 })
                             });
 
-                            // Save Order
                             await saveOrderToDatabase("PAID", "ONLINE");
                         } catch (err) {
                             alert("Payment verification failed: " + err.message);
@@ -145,7 +141,7 @@ export default function CustomerDashboard({ cart, setCart }) {
                     },
                     modal: {
                         ondismiss: function() {
-                            setPlacingOrder(false); // Reset loading if user closes popup
+                            setPlacingOrder(false);
                         }
                     }
                 };
@@ -189,13 +185,24 @@ export default function CustomerDashboard({ cart, setCart }) {
             ) : (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '24px' }}>
                     {products.map(product => (
-                        <div key={product._id} style={{ background: 'white', borderRadius: '16px', border: '1px solid var(--border)', overflow: 'hidden', transition: 'transform 0.2s', display: 'flex', flexDirection: 'column' }}>
-                            <div style={{ height: '180px', background: '#f4f7f5', display: 'grid', placeItems: 'center', fontSize: '40px' }}>
-                                {product.image ? <img src={product.image} alt={product.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : "🛍️"}
+                        <div key={product._id} style={{ background: 'white', borderRadius: '16px', border: '1px solid var(--border)', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+                            
+                            {/* FIXED IMAGE CONTAINER */}
+                            <div style={{ height: '220px', width: '100%', background: '#f4f7f5', overflow: 'hidden' }}>
+                                {product.image ? (
+                                    <img 
+                                        src={product.image} 
+                                        alt={product.name} 
+                                        style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} 
+                                    />
+                                ) : (
+                                    <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '40px' }}>🛍️</div>
+                                )}
                             </div>
+
                             <div style={{ padding: '20px', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
                                 <div>
-                                    <h3 style={{ margin: '0 0 6px', fontSize: '16px', fontWeight: '700' }}>{product.name}</h3>
+                                    <h3 style={{ margin: '0 0 6px', fontSize: '16px', fontWeight: '700', color: 'var(--text)' }}>{product.name}</h3>
                                     <p style={{ margin: '0 0 16px', fontSize: '13px', color: 'var(--text-light)' }}>{product.category || "General"}</p>
                                 </div>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -240,7 +247,6 @@ export default function CustomerDashboard({ cart, setCart }) {
                                 style={{ width: '100%', height: '80px', padding: '12px', borderRadius: '10px', border: '1px solid var(--border)', marginBottom: '20px', resize: 'none' }}
                             />
 
-                            {/* PAYMENT METHOD SELECTION */}
                             <label style={{ display: 'block', marginBottom: '10px', fontSize: '13px', fontWeight: '700', color: '#35483f' }}>Payment Method</label>
                             <div style={{ display: 'flex', gap: '12px', marginBottom: '20px' }}>
                                 <div 
