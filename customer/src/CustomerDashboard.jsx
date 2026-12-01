@@ -64,10 +64,15 @@ export default function CustomerDashboard({ cart, setCart }) {
                 price: item.price
             }));
 
+            // Get the logged in user's name, fallback to Guest
+            const userString = sessionStorage.getItem("ai_basket_user");
+            const userObj = userString ? JSON.parse(userString) : null;
+            const customerName = userObj?.name || userObj?.email || "Guest Customer";
+
             await apiRequest("/orders", {
                 method: "POST",
                 body: JSON.stringify({
-                    customer: "Test Customer",
+                    customer: customerName, // Uses the actual logged in user
                     items: formattedItems,
                     totalAmount: cartTotal,
                     address: address, 
@@ -187,7 +192,6 @@ export default function CustomerDashboard({ cart, setCart }) {
                     {products.map(product => (
                         <div key={product._id} style={{ background: 'white', borderRadius: '16px', border: '1px solid var(--border)', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
                             
-                            {/* FIXED IMAGE CONTAINER */}
                             <div style={{ height: '220px', width: '100%', background: '#f4f7f5', overflow: 'hidden' }}>
                                 {product.image ? (
                                     <img 
