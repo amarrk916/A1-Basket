@@ -1,3 +1,5 @@
+// v2
+
 const BASE_URL = "https://a1-basket-backend.onrender.com/api";
 
 export const apiRequest = async (endpoint, options = {}) => {
