@@ -10,6 +10,7 @@ export default function CustomerOrders() {
         const fetchOrders = async () => {
             try {
                 const data = await apiRequest("/orders");
+                // Ensure we are setting an array
                 setOrders(Array.isArray(data) ? data : []);
                 setLoading(false);
             } catch (err) {
@@ -23,7 +24,8 @@ export default function CustomerOrders() {
 
     const getStatusStep = (status) => {
         const steps = ["PLACED", "PACKED", "OUT FOR DELIVERY", "DELIVERED"];
-        return steps.indexOf(status);
+        const index = steps.indexOf(status);
+        return index >= 0 ? index : 0; // Default to 0 if status is unknown
     };
 
     if (loading) return <div style={{ padding: '50px', textAlign: 'center', color: 'var(--text-light)' }}>Loading your orders...</div>;
@@ -42,19 +44,22 @@ export default function CustomerOrders() {
             ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                     {orders.map(order => {
-                        const currentStep = getStatusStep(order.status);
+                        // Safeguards
+                        const currentStep = getStatusStep(order?.status);
+                        const orderDate = order?.orderDate || order?.createdAt;
+                        const displayDate = orderDate ? new Date(orderDate).toLocaleDateString() : "Unknown Date";
                         
                         return (
-                            <div key={order._id} style={{ background: 'white', borderRadius: '16px', border: '1px solid var(--border)', padding: '30px' }}>
+                            <div key={order?._id || Math.random()} style={{ background: 'white', borderRadius: '16px', border: '1px solid var(--border)', padding: '30px' }}>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
                                     <div>
-                                        <h3 style={{ margin: '0 0 6px', fontSize: '18px', fontFamily: 'Manrope, sans-serif' }}>{order.orderId}</h3>
-                                        <span style={{ fontSize: '13px', color: 'var(--text-light)' }}>Placed on {new Date(order.orderDate || order.createdAt).toLocaleDateString()}</span>
+                                        <h3 style={{ margin: '0 0 6px', fontSize: '18px', fontFamily: 'Manrope, sans-serif' }}>{order?.orderId || "Order"}</h3>
+                                        <span style={{ fontSize: '13px', color: 'var(--text-light)' }}>Placed on {displayDate}</span>
                                     </div>
                                     <div style={{ textAlign: 'right' }}>
-                                        <div style={{ fontSize: '20px', fontWeight: '800', color: 'var(--text)' }}>₹{order.totalAmount}</div>
-                                        <span style={{ fontSize: '12px', fontWeight: '700', padding: '4px 10px', borderRadius: '20px', background: order.paymentStatus === "PAID" ? "#e8f5ed" : "#fff3d7", color: order.paymentStatus === "PAID" ? "var(--green)" : "#b47c08" }}>
-                                            {order.paymentStatus}
+                                        <div style={{ fontSize: '20px', fontWeight: '800', color: 'var(--text)' }}>₹{order?.totalAmount || 0}</div>
+                                        <span style={{ fontSize: '12px', fontWeight: '700', padding: '4px 10px', borderRadius: '20px', background: order?.paymentStatus === "PAID" ? "#e8f5ed" : "#fff3d7", color: order?.paymentStatus === "PAID" ? "var(--green)" : "#b47c08" }}>
+                                            {order?.paymentStatus || "PENDING"}
                                         </span>
                                     </div>
                                 </div>
@@ -78,11 +83,11 @@ export default function CustomerOrders() {
                                 <div style={{ background: '#f8faf9', padding: '16px', borderRadius: '12px', display: 'flex', gap: '40px' }}>
                                     <div>
                                         <span style={{ display: 'block', fontSize: '11px', color: 'var(--text-light)', fontWeight: '700', textTransform: 'uppercase', marginBottom: '4px' }}>Delivery Address</span>
-                                        <span style={{ fontSize: '14px', fontWeight: '600' }}>{order.deliveryAddress || "N/A"}</span>
+                                        <span style={{ fontSize: '14px', fontWeight: '600' }}>{order?.deliveryAddress || "N/A"}</span>
                                     </div>
                                     <div>
                                         <span style={{ display: 'block', fontSize: '11px', color: 'var(--text-light)', fontWeight: '700', textTransform: 'uppercase', marginBottom: '4px' }}>Payment Method</span>
-                                        <span style={{ fontSize: '14px', fontWeight: '600' }}>{order.paymentMethod || "N/A"}</span>
+                                        <span style={{ fontSize: '14px', fontWeight: '600' }}>{order?.paymentMethod || "N/A"}</span>
                                     </div>
                                 </div>
                             </div>
