@@ -1,6 +1,6 @@
 const express = require("express");
 const Order = require("../models/Order");
-const Product = require("../models/Product"); // <-- Added this
+const Product = require("../models/Product");
 const {
     authenticateToken,
     allowRoles
@@ -19,14 +19,12 @@ router.post("/", async (req, res) => {
             totalAmount,
             paymentStatus,
             paymentMethod,
-            address,          // From frontend
-            deliveryAddress   // Just in case
+            address,          
+            deliveryAddress   
         } = req.body;
 
-        // Use whichever address is provided
         const finalAddress = deliveryAddress || address;
 
-        // Basic validation
         if (!items || items.length === 0 || totalAmount === undefined || !finalAddress) {
             return res.status(400).json({
                 message: "Items, total amount and delivery address are required"
@@ -46,16 +44,12 @@ router.post("/", async (req, res) => {
 
         const savedOrder = await order.save();
 
-        // ======================================
         // DEDUCT INVENTORY STOCK
-        // ======================================
         for (const item of items) {
             const product = await Product.findById(item.productId);
             if (product) {
-                // Ensure stock doesn't go below zero
                 product.quantity = Math.max(0, product.quantity - item.quantity);
                 
-                // Update the status based on the new quantity
                 if (product.quantity === 0) {
                     product.status = "Out of Stock";
                 } else if (product.quantity <= product.minimumStock) {
@@ -63,7 +57,6 @@ router.post("/", async (req, res) => {
                 } else {
                     product.status = "Available";
                 }
-
                 await product.save();
             }
         }
@@ -85,14 +78,8 @@ router.post("/", async (req, res) => {
 // ======================================
 router.get("/", authenticateToken, allowRoles("OWNER", "ADMIN", "CUSTOMER"), async (req, res) => {
     try {
-        let query = {};
-
-        // If the logged-in user is a customer, only fetch their orders
-        if (req.user.role === "CUSTOMER") {
-            query = { customer: req.user.name || req.user.email }; 
-        }
-
-        const orders = await Order.find(query)
+        // TEMPORARY: Show ALL orders to everyone for debugging
+        const orders = await Order.find()
             .populate("items.productId")
             .populate("vehicle")
             .sort({ createdAt: -1 });
@@ -114,25 +101,16 @@ router.patch("/:id/status", authenticateToken, allowRoles("OWNER", "ADMIN"), asy
     try {
         const { status } = req.body;
 
-        const allowedStatuses = [
-            "PLACED",
-            "PACKED",
-            "OUT FOR DELIVERY",
-            "DELIVERED"
-        ];
+        const allowedStatuses = ["PLACED", "PACKED", "OUT FOR DELIVERY", "DELIVERED"];
 
         if (!allowedStatuses.includes(status)) {
-            return res.status(400).json({
-                message: "Invalid order status"
-            });
+            return res.status(400).json({ message: "Invalid order status" });
         }
 
         const order = await Order.findById(req.params.id);
 
         if (!order) {
-            return res.status(404).json({
-                message: "Order not found"
-            });
+            return res.status(404).json({ message: "Order not found" });
         }
 
         order.status = status;
