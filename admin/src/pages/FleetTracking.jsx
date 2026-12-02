@@ -1,23 +1,50 @@
 import { useEffect, useState } from "react";
 
 function FleetTracking() {
-    const [gpsData, setGpsData] = useState([]);
+    const [vehicles, setVehicles] = useState([]);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [error, setError] = useState("");
     const [searchTerm, setSearchTerm] = useState("");
 
-    const fetchGPSData = async () => {
+    const fetchFleetData = async () => {
         try {
             setError("");
             setRefreshing(true);
-            const response = await fetch("https://a1-basket-backend.onrender.com/api/gps");
-            if (!response.ok) throw new Error("Failed to fetch GPS data");
-            const data = await response.json();
-            setGpsData(data);
+            const token = sessionStorage.getItem("ai_basket_token");
+
+            const headers = { Authorization: `Bearer ${token}` };
+
+            // 1. Fetch all vehicles
+            const vehiclesRes = await fetch("https://a1-basket-backend.onrender.com/api/vehicles", { headers });
+            if (!vehiclesRes.ok) throw new Error("Failed to fetch vehicles");
+            const vehiclesData = await vehiclesRes.json();
+
+            // 2. Fetch all GPS locations
+            const gpsRes = await fetch("https://a1-basket-backend.onrender.com/api/gps", { headers });
+            const gpsData = await gpsRes.json();
+
+            // 3. Merge GPS data into Vehicles
+            const mergedData = vehiclesData.map(vehicle => {
+                // Find the latest GPS ping for this vehicle
+                const latestGps = gpsData.find(gps => 
+                    gps.vehicle?._id === vehicle._id || gps.vehicle === vehicle._id
+                );
+                
+                return {
+                    ...vehicle,
+                    latitude: latestGps ? latestGps.latitude : null,
+                    longitude: latestGps ? latestGps.longitude : null,
+                    speed: latestGps ? latestGps.speed : 0,
+                    timestamp: latestGps ? latestGps.timestamp : null,
+                    isMoving: latestGps ? Number(latestGps.speed) > 0 : false
+                };
+            });
+
+            setVehicles(mergedData);
         } catch (err) {
             console.error(err);
-            setError("Unable to load GPS data. Please try again.");
+            setError("Unable to load fleet data. Please try again.");
         } finally {
             setLoading(false);
             setRefreshing(false);
@@ -25,8 +52,8 @@ function FleetTracking() {
     };
 
     useEffect(() => {
-        fetchGPSData();
-        const interval = setInterval(fetchGPSData, 5000);
+        fetchFleetData();
+        const interval = setInterval(fetchFleetData, 5000);
         return () => clearInterval(interval);
     }, []);
 
@@ -35,8 +62,7 @@ function FleetTracking() {
         return new Date(timestamp).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
     };
 
-    const filteredGPS = gpsData.filter((gps) => {
-        const vehicle = gps.vehicle || {};
+    const filteredVehicles = vehicles.filter((vehicle) => {
         const driver = vehicle.driver || {};
         const search = searchTerm.toLowerCase();
         return (
@@ -47,9 +73,9 @@ function FleetTracking() {
         );
     });
 
-    const activeVehicles = gpsData.filter((gps) => gps.vehicle?.status?.toLowerCase() === "active").length;
-    const movingVehicles = gpsData.filter((gps) => Number(gps.speed) > 0).length;
-    const idleVehicles = gpsData.filter((gps) => Number(gps.speed) === 0).length;
+    const activeVehicles = vehicles.filter((v) => v.status?.toLowerCase() === "active").length;
+    const movingVehicles = vehicles.filter((v) => v.isMoving).length;
+    const idleVehicles = vehicles.filter((v) => !v.isMoving).length;
 
     return (
         <div className="standard-page-wrapper">
@@ -74,7 +100,7 @@ function FleetTracking() {
                             Monitor your fleet and track vehicle locations in real time.
                         </p>
                     </div>
-                    <button className="primary-button" onClick={fetchGPSData} disabled={refreshing} style={{ flexShrink: 0 }}>
+                    <button className="primary-button" onClick={fetchFleetData} disabled={refreshing} style={{ flexShrink: 0 }}>
                         {refreshing ? "Refreshing..." : "↻ Refresh"}
                     </button>
                 </div>
@@ -82,7 +108,7 @@ function FleetTracking() {
                 {error && (
                     <div className="dashboard-error" role="alert">
                         <span>{error}</span>
-                        <button onClick={fetchGPSData}>Try again</button>
+                        <button onClick={fetchFleetData}>Try again</button>
                     </div>
                 )}
 
@@ -91,8 +117,8 @@ function FleetTracking() {
                     <div style={{ background: 'white', border: '1px solid var(--border)', borderRadius: '16px', padding: '24px', display: 'flex', alignItems: 'center', gap: '16px' }}>
                         <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: '#eaf1ff', color: '#3b76bd', display: 'grid', placeItems: 'center', fontSize: '20px' }}>📍</div>
                         <div>
-                            <span style={{ display: 'block', color: 'var(--text-light)', fontSize: '13px', fontWeight: '600' }}>Total Records</span>
-                            <div style={{ fontSize: '24px', fontWeight: '800', color: 'var(--text)' }}>{gpsData.length}</div>
+                            <span style={{ display: 'block', color: 'var(--text-light)', fontSize: '13px', fontWeight: '600' }}>Total Vehicles</span>
+                            <div style={{ fontSize: '24px', fontWeight: '800', color: 'var(--text)' }}>{vehicles.length}</div>
                         </div>
                     </div>
                     <div style={{ background: 'white', border: '1px solid var(--border)', borderRadius: '16px', padding: '24px', display: 'flex', alignItems: 'center', gap: '16px' }}>
@@ -135,12 +161,12 @@ function FleetTracking() {
                     </div>
 
                     {loading ? (
-                        <div style={{ padding: '50px', textAlign: 'center', color: 'var(--text-light)' }}>Loading GPS data...</div>
-                    ) : filteredGPS.length === 0 ? (
+                        <div style={{ padding: '50px', textAlign: 'center', color: 'var(--text-light)' }}>Loading fleet data...</div>
+                    ) : filteredVehicles.length === 0 ? (
                         <div style={{ padding: '50px', textAlign: 'center' }}>
                             <div style={{ fontSize: '24px', marginBottom: '10px' }}>📍</div>
-                            <h3 style={{ margin: 0, color: 'var(--text)' }}>No GPS records</h3>
-                            <p style={{ color: 'var(--text-light)', fontSize: '13px' }}>There are no matching vehicles or no GPS data available.</p>
+                            <h3 style={{ margin: 0, color: 'var(--text)' }}>No vehicles found</h3>
+                            <p style={{ color: 'var(--text-light)', fontSize: '13px' }}>There are no matching vehicles in your fleet.</p>
                         </div>
                     ) : (
                         <div style={{ overflowX: 'auto' }}>
@@ -157,15 +183,13 @@ function FleetTracking() {
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {filteredGPS.map((gps) => {
-                                        const vehicle = gps.vehicle || {};
+                                    {filteredVehicles.map((vehicle) => {
                                         const driver = vehicle.driver || {};
-                                        const speed = Number(gps.speed || 0);
-                                        const isMoving = speed > 0;
+                                        const isMoving = vehicle.isMoving;
                                         const isActive = vehicle.status?.toLowerCase() === "active";
 
                                         return (
-                                            <tr key={gps._id} style={{ borderBottom: '1px solid #edf1ee' }}>
+                                            <tr key={vehicle._id} style={{ borderBottom: '1px solid #edf1ee' }}>
                                                 <td style={{ padding: '16px 20px' }}>
                                                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                                                         <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: '#edf1ff', color: '#465fe5', display: 'grid', placeItems: 'center', fontSize: '16px' }}>
@@ -180,13 +204,19 @@ function FleetTracking() {
                                                 </td>
                                                 <td style={{ padding: '16px 20px', color: 'var(--text)' }}>{driver.name || "Not Assigned"}</td>
                                                 <td style={{ padding: '16px 20px' }}>
-                                                    <div style={{ color: 'var(--text)', fontSize: '13px', fontWeight: '600' }}>Lat: {Number(gps.latitude).toFixed(5)}</div>
-                                                    <div style={{ color: 'var(--text-light)', fontSize: '11px', marginTop: '2px' }}>Lng: {Number(gps.longitude).toFixed(5)}</div>
+                                                    {vehicle.latitude ? (
+                                                        <>
+                                                            <div style={{ color: 'var(--text)', fontSize: '13px', fontWeight: '600' }}>Lat: {Number(vehicle.latitude).toFixed(5)}</div>
+                                                            <div style={{ color: 'var(--text-light)', fontSize: '11px', marginTop: '2px' }}>Lng: {Number(vehicle.longitude).toFixed(5)}</div>
+                                                        </>
+                                                    ) : (
+                                                        <span style={{ color: 'var(--text-light)', fontSize: '12px' }}>No GPS ping yet</span>
+                                                    )}
                                                 </td>
                                                 <td style={{ padding: '16px 20px' }}>
                                                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: '800', color: isMoving ? 'var(--green)' : 'var(--text-light)', fontSize: '14px' }}>
                                                         {isMoving && <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'var(--green)' }}></span>}
-                                                        {speed} km/h
+                                                        {vehicle.speed || 0} km/h
                                                     </span>
                                                 </td>
                                                 <td style={{ padding: '16px 20px' }}>
@@ -195,7 +225,7 @@ function FleetTracking() {
                                                     </span>
                                                 </td>
                                                 <td style={{ padding: '16px 20px', color: 'var(--text-light)', fontSize: '12px' }}>
-                                                    {formatTime(gps.timestamp)}
+                                                    {formatTime(vehicle.timestamp)}
                                                 </td>
                                             </tr>
                                         );
@@ -208,13 +238,12 @@ function FleetTracking() {
                     <div style={{ padding: '16px 20px', borderTop: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: 'var(--text-light)', fontWeight: '600' }}>
                         <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                             <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--green)', animation: 'pulse 2s infinite' }}></span>
-                            Live GPS monitoring
+                            Live Fleet monitoring
                         </span>
                         <span>Auto-refreshes every 5 seconds</span>
                     </div>
                 </section>
 
-                {/* Add pulse animation inline for the live badge */}
                 <style>{`
                     @keyframes pulse {
                         0% { transform: scale(0.95); opacity: 0.8; }
