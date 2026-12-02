@@ -10,8 +10,16 @@ const app = express();
 const PORT = process.env.PORT || 5000;
 const MONGO_URI = process.env.MONGO_URI;
 
-// Middleware
-app.use(cors());
+// Middleware - CORS FIXED FOR VERCEL
+app.use(cors({
+    origin: [
+        "http://localhost:5173",
+        "http://localhost:5174",
+        "https://a1-basket-admin.vercel.app",
+        "https://a1-basket-customer.vercel.app"
+    ],
+    credentials: true
+}));
 app.use(express.json());
 
 // Authentication routes
@@ -25,6 +33,38 @@ app.use("/api/products", productRoutes);
 // Order routes
 const orderRoutes = require("./routes/orderRoutes");
 app.use("/api/orders", orderRoutes);
+
+// Procurement routes
+const procurementRoutes = require("./routes/procurementRoutes");
+app.use("/api/procurement", procurementRoutes);
+
+// Vehicle routes
+const vehicleRoutes = require("./routes/vehicleRoutes");
+app.use("/api/vehicles", vehicleRoutes);
+
+// Employee routes
+const employeeRoutes = require("./routes/employeeRoutes");
+app.use("/api/employees", employeeRoutes);
+
+// Attendance routes
+const attendanceRoutes = require("./routes/attendanceRoutes");
+app.use("/api/attendance", attendanceRoutes);
+
+// Payroll routes
+const payrollRoutes = require("./routes/payrollRoutes");
+app.use("/api/payroll", payrollRoutes);
+
+// Driver routes
+const driverRoutes = require("./routes/driverRoutes");
+app.use("/api/drivers", driverRoutes);
+
+// GPS routes
+const gpsRoutes = require("./routes/gpsRoutes");
+app.use("/api/gps", gpsRoutes);
+
+// Payment routes
+const paymentRoutes = require("./routes/paymentRoutes");
+app.use("/api/payment", paymentRoutes);
 
 // Test route
 app.get("/", (req, res) => {
