@@ -242,6 +242,10 @@ export default function CustomerDashboard({ cart, setCart }) {
                     {filteredProducts.length} of {products.length} products
                 </span>
             </div>
+            <p className="catalog-image-note">
+                Product photos are illustrative and may not show exact brands or packaging. Photos from{" "}
+                <a href="https://www.pexels.com/license/" target="_blank" rel="noreferrer">Pexels</a>.
+            </p>
 
             {products.length === 0 ? (
                 <div style={{ padding: '50px', textAlign: 'center', background: 'white', borderRadius: '16px', border: '1px solid var(--border)' }}>
@@ -265,15 +269,32 @@ export default function CustomerDashboard({ cart, setCart }) {
                         <div key={product._id} style={{ background: 'white', borderRadius: '16px', border: '1px solid var(--border)', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
                             
                             <div style={{ height: '220px', width: '100%', background: '#f4f7f5', overflow: 'hidden' }}>
-                                {product.image ? (
-                                    <img 
+                                {product.image && (
+                                    <img
                                         src={product.image} 
                                         alt={product.name} 
-                                        style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} 
+                                        loading="lazy"
+                                        style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                                        onError={(event) => {
+                                            event.currentTarget.style.display = "none";
+                                            const fallback = event.currentTarget.nextElementSibling;
+                                            if (fallback) fallback.style.display = "flex";
+                                        }}
                                     />
-                                ) : (
-                                    <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '40px' }}>🛍️</div>
                                 )}
+                                <div
+                                    aria-hidden="true"
+                                    style={{
+                                        width: '100%',
+                                        height: '100%',
+                                        display: product.image ? 'none' : 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        fontSize: '40px'
+                                    }}
+                                >
+                                    🛍️
+                                </div>
                             </div>
 
                             <div style={{ padding: '20px', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
