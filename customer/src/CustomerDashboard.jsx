@@ -243,7 +243,9 @@ export default function CustomerDashboard({ cart, setCart }) {
                 </span>
             </div>
             <p className="catalog-image-note">
-                Product photos are illustrative and may not show exact brands or packaging. Photos from{" "}
+                Images are illustrative unless an exact packshot is shown. Packshots link to their source and{" "}
+                <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noreferrer">CC BY-SA 3.0</a>{" "}
+                license; other photos are from{" "}
                 <a href="https://www.pexels.com/license/" target="_blank" rel="noreferrer">Pexels</a>.
             </p>
 
@@ -268,13 +270,19 @@ export default function CustomerDashboard({ cart, setCart }) {
                         return (
                         <div key={product._id} style={{ background: 'white', borderRadius: '16px', border: '1px solid var(--border)', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
                             
-                            <div style={{ height: '220px', width: '100%', background: '#f4f7f5', overflow: 'hidden' }}>
+                            <div style={{ height: '220px', width: '100%', background: '#f4f7f5', overflow: 'hidden', position: 'relative' }}>
                                 {product.image && (
                                     <img
                                         src={product.image} 
                                         alt={product.name} 
                                         loading="lazy"
-                                        style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                                        style={{
+                                            width: '100%',
+                                            height: '100%',
+                                            objectFit: product.imageFit === "contain" ? "contain" : "cover",
+                                            padding: product.imageFit === "contain" ? '10px' : 0,
+                                            display: 'block'
+                                        }}
                                         onError={(event) => {
                                             event.currentTarget.style.display = "none";
                                             const fallback = event.currentTarget.nextElementSibling;
@@ -295,6 +303,17 @@ export default function CustomerDashboard({ cart, setCart }) {
                                 >
                                     🛍️
                                 </div>
+                                {product.imageAttribution && product.imageSource && product.imageLicense && (
+                                    <div className="product-image-credit">
+                                        <a href={product.imageSource} target="_blank" rel="noreferrer">
+                                            Photo: {product.imageAttribution}
+                                        </a>
+                                        {" · "}
+                                        <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noreferrer">
+                                            {product.imageLicense}
+                                        </a>
+                                    </div>
+                                )}
                             </div>
 
                             <div style={{ padding: '20px', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>

@@ -81,6 +81,27 @@ const productSchema = new mongoose.Schema(
             default: ""
         },
 
+        imageFit: {
+            type: String,
+            enum: ["cover", "contain"],
+            default: "cover"
+        },
+
+        imageAttribution: {
+            type: String,
+            default: ""
+        },
+
+        imageSource: {
+            type: String,
+            default: ""
+        },
+
+        imageLicense: {
+            type: String,
+            default: ""
+        },
+
         status: {
             type: String,
             enum: ["Available", "Low Stock", "Out of Stock"],

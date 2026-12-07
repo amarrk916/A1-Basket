@@ -261,10 +261,18 @@ router.patch("/:id", async (req, res) => {
         const quantityUpdate = updates.quantity;
         const expiryDateProvided = updates.expiryDate !== undefined;
         const expiryDateUpdate = updates.expiryDate;
+        const imageChanged = updates.image !== undefined && updates.image !== product.image;
         delete updates.quantity;
         delete updates.expiryDate;
 
         Object.assign(product, updates);
+
+        if (imageChanged) {
+            product.imageFit = "cover";
+            product.imageAttribution = "";
+            product.imageSource = "";
+            product.imageLicense = "";
+        }
 
         if (expiryDateProvided) {
             setBatchExpiryDates(product, expiryDateUpdate);

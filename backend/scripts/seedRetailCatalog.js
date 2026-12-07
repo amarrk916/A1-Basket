@@ -5,6 +5,8 @@ const Product = require("../models/Product");
 const retailCatalog = require("../data/retailCatalog");
 const { setProductQuantity } = require("../utils/inventoryStock");
 
+const imagesOnly = process.argv.includes("--images-only");
+
 function getCatalogProductId(name) {
     const slug = name
         .toLowerCase()
@@ -42,17 +44,25 @@ async function seedRetailCatalog() {
             continue;
         }
 
-        product.name = item.name;
-        product.category = item.category;
-        product.price = item.price;
-        product.minimumStock = item.minimumStock;
+        if (!imagesOnly) {
+            product.name = item.name;
+            product.category = item.category;
+            product.price = item.price;
+            product.minimumStock = item.minimumStock;
+            setProductQuantity(product, item.quantity);
+        }
+
         product.image = item.image;
-        setProductQuantity(product, item.quantity);
+        product.imageFit = item.imageFit || "cover";
+        product.imageAttribution = item.imageAttribution || "";
+        product.imageSource = item.imageSource || "";
+        product.imageLicense = item.imageLicense || "";
         await product.save();
         updated += 1;
     }
 
-    console.log(`Retail catalog complete: ${created} added, ${updated} updated.`);
+    const updateMode = imagesOnly ? " (images only)" : "";
+    console.log(`Retail catalog complete${updateMode}: ${created} added, ${updated} updated.`);
 }
 
 seedRetailCatalog()

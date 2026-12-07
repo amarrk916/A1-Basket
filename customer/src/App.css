@@ -775,6 +775,24 @@ body {
     font-weight: 600;
 }
 
+.product-image-credit {
+    position: absolute;
+    right: 6px;
+    bottom: 6px;
+    left: 6px;
+    padding: 4px 6px;
+    border-radius: 4px;
+    background: rgb(255 255 255 / 0.9);
+    color: var(--text-muted);
+    font-size: 10px;
+    line-height: 1.4;
+    text-align: center;
+}
+
+.product-image-credit a {
+    color: inherit;
+}
+
 .product-stock-badge {
     display: inline-flex;
     align-self: flex-start;
