@@ -44,6 +44,16 @@ function Inventory() {
     }, [loadInventory]);
 
     // Helper to calculate real status based on backend data
+    const getNextExpiryDate = (product) => {
+        const batchDates = (product.stockBatches || [])
+            .filter((batch) => Number(batch.quantity) > 0 && batch.expiryDate)
+            .map((batch) => new Date(batch.expiryDate))
+            .filter((date) => Number.isFinite(date.getTime()))
+            .sort((left, right) => left - right);
+
+        return batchDates[0] || (product.expiryDate ? new Date(product.expiryDate) : null);
+    };
+
     const getRealStatus = (product) => {
         const quantity = Number(product.quantity || 0);
         const minimum = Number(product.minimumStock || 0);
@@ -52,8 +62,8 @@ function Inventory() {
         if (quantity <= minimum) return "Low Stock";
         
         // Check if expiring within 30 days
-        if (product.expiryDate) {
-            const expiry = new Date(product.expiryDate);
+        const expiry = getNextExpiryDate(product);
+        if (expiry) {
             const today = new Date();
             const diffTime = expiry - today;
             const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
@@ -302,7 +312,17 @@ function Inventory() {
                                                 </td>
                                                 <td style={{ padding: '16px 20px', color: 'var(--text-light)', fontSize: '13px' }}>{product.minimumStock} units</td>
                                                 <td style={{ padding: '16px 20px', color: 'var(--text-light)', fontSize: '13px' }}>
-                                                    {product.expiryDate ? new Date(product.expiryDate).toLocaleDateString("en-IN") : "—"}
+                                                    {(product.stockBatches || []).filter((batch) => Number(batch.quantity) > 0).length > 0
+                                                        ? product.stockBatches
+                                                            .filter((batch) => Number(batch.quantity) > 0)
+                                                            .map((batch, index) => (
+                                                                <div key={batch._id || `${product._id}-batch-${index}`} style={{ whiteSpace: 'nowrap', marginBottom: '3px' }}>
+                                                                    {batch.quantity} units · {batch.expiryDate ? new Date(batch.expiryDate).toLocaleDateString("en-IN") : "No expiry"}
+                                                                </div>
+                                                            ))
+                                                        : product.expiryDate
+                                                            ? new Date(product.expiryDate).toLocaleDateString("en-IN")
+                                                            : "—"}
                                                 </td>
                                                 <td style={{ padding: '16px 20px' }}>
                                                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '6px 12px', background: statusColors.bg, color: statusColors.text, borderRadius: '20px', fontSize: '11px', fontWeight: '700' }}>

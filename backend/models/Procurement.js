@@ -21,6 +21,10 @@ const procurementSchema = new mongoose.Schema(
                     type: Number,
                     required: true,
                     min: 1
+                },
+
+                expiryDate: {
+                    type: Date
                 }
             }
         ],

@@ -2,6 +2,7 @@ const express = require("express");
 const Order = require("../models/Order");
 const Product = require("../models/Product");
 const { authenticateToken, allowRoles } = require("../middleware/authMiddleware");
+const { consumeStock } = require("../utils/inventoryStock");
 
 const router = express.Router();
 
@@ -31,8 +32,7 @@ router.post("/", async (req, res) => {
         for (const item of items) {
             const product = await Product.findById(item.productId);
             if (product) {
-                product.quantity = Math.max(0, product.quantity - item.quantity);
-                product.status = product.quantity === 0 ? "Out of Stock" : product.quantity <= product.minimumStock ? "Low Stock" : "Available";
+                consumeStock(product, item.quantity);
                 await product.save();
             }
         }

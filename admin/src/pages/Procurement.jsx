@@ -34,7 +34,7 @@ function Procurement() {
     const [showAssignModal, setShowAssignModal] = useState(null); // holds the request object
     
     // Form states
-    const [newRequestItems, setNewRequestItems] = useState([{ productId: "", quantity: 1 }]);
+    const [newRequestItems, setNewRequestItems] = useState([{ productId: "", quantity: 1, expiryDate: "" }]);
     const [selectedVehicleId, setSelectedVehicleId] = useState("");
 
     const loadData = useCallback(async () => {
@@ -97,7 +97,12 @@ function Procurement() {
         setActionLoading(true);
         try {
             // Filter out empty rows and ensure valid data
-            const validProducts = newRequestItems.filter(item => item.productId && item.quantity > 0);
+            const validProducts = newRequestItems
+                .filter(item => item.productId && item.quantity > 0)
+                .map(item => ({
+                    ...item,
+                    expiryDate: item.expiryDate || undefined
+                }));
             if (validProducts.length === 0) throw new Error("Please add at least one valid product.");
 
             await apiRequest("/procurement", {
@@ -106,7 +111,7 @@ function Procurement() {
             });
             
             setShowCreateModal(false);
-            setNewRequestItems([{ productId: "", quantity: 1 }]);
+            setNewRequestItems([{ productId: "", quantity: 1, expiryDate: "" }]);
             await loadData();
         } catch (err) {
             alert(err.message);
@@ -348,7 +353,7 @@ function Procurement() {
                             <h2 style={{ margin: '0 0 20px', fontFamily: 'Manrope, sans-serif' }}>New Procurement Request</h2>
                             <form onSubmit={handleCreateRequest}>
                                 {newRequestItems.map((item, index) => (
-                                    <div key={index} style={{ display: 'flex', gap: '10px', marginBottom: '12px' }}>
+                                    <div key={index} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 2fr) minmax(70px, 0.7fr) minmax(130px, 1.3fr) 44px', gap: '10px', marginBottom: '12px' }}>
                                         <select 
                                             value={item.productId} 
                                             onChange={(e) => {
@@ -357,7 +362,7 @@ function Procurement() {
                                                 setNewRequestItems(newItems);
                                             }}
                                             required
-                                            style={{ flex: 2, height: '44px', padding: '0 12px', borderRadius: '10px', border: '1px solid var(--border)' }}
+                                            style={{ width: '100%', minWidth: 0, height: '44px', padding: '0 12px', borderRadius: '10px', border: '1px solid var(--border)' }}
                                         >
                                             <option value="">Select Product</option>
                                             {products.map(p => (
@@ -374,16 +379,28 @@ function Procurement() {
                                                 setNewRequestItems(newItems);
                                             }}
                                             required
-                                            style={{ flex: 1, height: '44px', padding: '0 12px', borderRadius: '10px', border: '1px solid var(--border)' }}
+                                            style={{ width: '100%', minWidth: 0, height: '44px', padding: '0 8px', borderRadius: '10px', border: '1px solid var(--border)' }}
                                             placeholder="Qty"
+                                        />
+                                        <input
+                                            type="date"
+                                            value={item.expiryDate}
+                                            onChange={(e) => {
+                                                const newItems = [...newRequestItems];
+                                                newItems[index].expiryDate = e.target.value;
+                                                setNewRequestItems(newItems);
+                                            }}
+                                            aria-label={`Expiry date for item ${index + 1}`}
+                                            title="Expiry date for this stock batch (optional)"
+                                            style={{ width: '100%', minWidth: 0, height: '44px', padding: '0 8px', borderRadius: '10px', border: '1px solid var(--border)' }}
                                         />
                                         <button type="button" onClick={() => {
                                             const newItems = newRequestItems.filter((_, i) => i !== index);
-                                            setNewRequestItems(newItems.length ? newItems : [{ productId: "", quantity: 1 }]);
+                                            setNewRequestItems(newItems.length ? newItems : [{ productId: "", quantity: 1, expiryDate: "" }]);
                                         }} style={{ width: '44px', height: '44px', borderRadius: '10px', border: '1px solid #fbe9e7', background: '#fbe9e7', color: '#d85d54', cursor: 'pointer', fontSize: '20px' }}>×</button>
                                     </div>
                                 ))}
-                                <button type="button" onClick={() => setNewRequestItems([...newRequestItems, { productId: "", quantity: 1 }])} style={{ marginBottom: '24px', padding: '8px 16px', background: '#e8f5ed', color: 'var(--green)', border: 'none', borderRadius: '8px', fontWeight: '700', cursor: 'pointer' }}>+ Add Item</button>
+                                <button type="button" onClick={() => setNewRequestItems([...newRequestItems, { productId: "", quantity: 1, expiryDate: "" }])} style={{ marginBottom: '24px', padding: '8px 16px', background: '#e8f5ed', color: 'var(--green)', border: 'none', borderRadius: '8px', fontWeight: '700', cursor: 'pointer' }}>+ Add Item</button>
 
                                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', borderTop: '1px solid var(--border)', paddingTop: '20px' }}>
                                     <button type="button" onClick={() => setShowCreateModal(false)} style={{ height: '44px', padding: '0 20px', borderRadius: '10px', border: '1px solid var(--border)', background: 'white', cursor: 'pointer' }}>Cancel</button>

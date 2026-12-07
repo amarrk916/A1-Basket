@@ -1,5 +1,33 @@
 const mongoose = require("mongoose");
 
+const stockBatchSchema = new mongoose.Schema(
+    {
+        quantity: {
+            type: Number,
+            required: true,
+            min: 0
+        },
+
+        expiryDate: {
+            type: Date
+        },
+
+        procurementId: {
+            type: String,
+            trim: true
+        },
+
+        source: {
+            type: String,
+            enum: ["OPENING", "PROCUREMENT", "ADJUSTMENT"],
+            default: "OPENING"
+        }
+    },
+    {
+        timestamps: true
+    }
+);
+
 const productSchema = new mongoose.Schema(
     {
         productId: {
@@ -41,6 +69,11 @@ const productSchema = new mongoose.Schema(
 
         expiryDate: {
             type: Date
+        },
+
+        stockBatches: {
+            type: [stockBatchSchema],
+            default: []
         },
 
         image: {

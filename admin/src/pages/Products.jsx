@@ -466,7 +466,7 @@ function Products() {
                                     </div>
 
                                     <div>
-                                        <label style={{ display: 'block', marginBottom: '8px', fontSize: '12px', fontWeight: '700', color: '#59675f' }}>Expiry date</label>
+                                        <label style={{ display: 'block', marginBottom: '8px', fontSize: '12px', fontWeight: '700', color: '#59675f' }}>{editingProduct ? "Expiry date (applies to all current batches)" : "Expiry date"}</label>
                                         <input type="date" name="expiryDate" value={form.expiryDate} onChange={handleChange} style={{ width: '100%', height: '44px', padding: '0 12px', borderRadius: '10px', border: '1px solid var(--border)' }} />
                                     </div>
 

@@ -3,21 +3,9 @@ const Procurement = require("../models/Procurement");
 const Product = require("../models/Product");
 const Vehicle = require("../models/Vehicle");
 const Driver = require("../models/Driver");
+const { receiveStock } = require("../utils/inventoryStock");
 
 const router = express.Router();
-
-function getStockStatus(quantity, minimumStock) {
-    if (quantity <= 0) {
-        return "Out of Stock";
-    }
-
-    if (quantity <= minimumStock) {
-        return "Low Stock";
-    }
-
-    return "Available";
-}
-
 
 /* =========================================================
    GET ALL PROCUREMENT REQUESTS
@@ -64,13 +52,24 @@ router.post("/", async (req, res) => {
     try {
         const { products } = req.body;
 
-        if (
-            !products ||
-            products.length === 0
-        ) {
+        if (!Array.isArray(products) || products.length === 0) {
             return res.status(400).json({
                 message:
                     "At least one product is required"
+            });
+        }
+
+        const invalidProduct = products.some((item) =>
+            !item.productId ||
+            !Number.isFinite(Number(item.quantity)) ||
+            Number(item.quantity) < 1 ||
+            (item.expiryDate &&
+                !Number.isFinite(new Date(item.expiryDate).getTime()))
+        );
+
+        if (invalidProduct) {
+            return res.status(400).json({
+                message: "Each procurement item must have a valid product, quantity, and expiry date."
             });
         }
 
@@ -413,11 +412,11 @@ router.patch(
                             throw error;
                         }
 
-                        product.quantity += item.quantity;
-                        product.status = getStockStatus(
-                            product.quantity,
-                            product.minimumStock
-                        );
+                        receiveStock(product, {
+                            quantity: item.quantity,
+                            expiryDate: item.expiryDate,
+                            procurementId: procurement.procurementId
+                        });
                         await product.save({ session });
                     }
 

@@ -5,24 +5,16 @@ const {
     authenticateToken,
     allowRoles
 } = require("../middleware/authMiddleware");
+const {
+    getStockStatus,
+    setBatchExpiryDates,
+    setProductQuantity
+} = require("../utils/inventoryStock");
 
 // Import the Cloudinary upload config
 const { upload } = require("../config/cloudinary");
 
 const router = express.Router();
-
-// Calculate stock status automatically
-function getStockStatus(quantity, minimumStock) {
-    if (Number(quantity) <= 0) {
-        return "Out of Stock";
-    }
-
-    if (Number(quantity) <= Number(minimumStock)) {
-        return "Low Stock";
-    }
-
-    return "Available";
-}
 
 // ==========================================
 // PUBLIC ROUTES (Anyone can view products)
@@ -113,6 +105,13 @@ router.post("/", async (req, res) => {
         const numericPrice = Number(price);
         const numericQuantity = Number(quantity);
         const numericMinimumStock = Number(minimumStock);
+        const parsedExpiryDate = expiryDate ? new Date(expiryDate) : undefined;
+
+        if (parsedExpiryDate && !Number.isFinite(parsedExpiryDate.getTime())) {
+            return res.status(400).json({
+                message: "Expiry date must be a valid date."
+            });
+        }
 
         if (
             !Number.isFinite(numericPrice) ||
@@ -134,11 +133,12 @@ router.post("/", async (req, res) => {
             price: numericPrice,
             quantity: numericQuantity,
             minimumStock: numericMinimumStock,
-            expiryDate: expiryDate || undefined,
+            expiryDate: parsedExpiryDate,
             image: image || "",
             status: getStockStatus(numericQuantity, numericMinimumStock)
         });
 
+        setProductQuantity(product, numericQuantity);
         const savedProduct = await product.save();
         res.status(201).json(savedProduct);
     } catch (error) {
@@ -177,8 +177,7 @@ router.patch("/:id/stock", async (req, res) => {
             return res.status(404).json({ message: "Product not found" });
         }
 
-        product.quantity = numericQuantity;
-        product.status = getStockStatus(product.quantity, product.minimumStock);
+        setProductQuantity(product, numericQuantity);
 
         const updatedProduct = await product.save();
         res.json(updatedProduct);
@@ -240,14 +239,47 @@ router.patch("/:id", async (req, res) => {
             }
         }
 
+        if (updates.expiryDate !== undefined) {
+            if (updates.expiryDate === "" || updates.expiryDate === null) {
+                updates.expiryDate = null;
+            } else {
+                updates.expiryDate = new Date(updates.expiryDate);
+                if (!Number.isFinite(updates.expiryDate.getTime())) {
+                    return res.status(400).json({
+                        message: "expiryDate must be a valid date."
+                    });
+                }
+            }
+        }
+
         const product = await Product.findById(req.params.id);
 
         if (!product) {
             return res.status(404).json({ message: "Product not found" });
         }
 
+        const quantityUpdate = updates.quantity;
+        const expiryDateProvided = updates.expiryDate !== undefined;
+        const expiryDateUpdate = updates.expiryDate;
+        delete updates.quantity;
+        delete updates.expiryDate;
+
         Object.assign(product, updates);
-        product.status = getStockStatus(product.quantity, product.minimumStock);
+
+        if (expiryDateProvided) {
+            setBatchExpiryDates(product, expiryDateUpdate);
+        }
+
+        if (
+            quantityUpdate !== undefined ||
+            expiryDateProvided ||
+            updates.minimumStock !== undefined
+        ) {
+            setProductQuantity(
+                product,
+                quantityUpdate === undefined ? product.quantity : quantityUpdate
+            );
+        }
 
         const updatedProduct = await product.save();
         res.json(updatedProduct);
