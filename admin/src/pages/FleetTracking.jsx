@@ -1,4 +1,20 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+
+const API = "https://a1-basket-backend.onrender.com/api";
+const FleetMap = lazy(() => import("../components/FleetMap"));
+
+function hasCoordinates(vehicle) {
+    return vehicle.latitude !== null &&
+        vehicle.latitude !== undefined &&
+        vehicle.longitude !== null &&
+        vehicle.longitude !== undefined &&
+        Number.isFinite(Number(vehicle.latitude)) &&
+        Number.isFinite(Number(vehicle.longitude)) &&
+        Number(vehicle.latitude) >= -90 &&
+        Number(vehicle.latitude) <= 90 &&
+        Number(vehicle.longitude) >= -180 &&
+        Number(vehicle.longitude) <= 180;
+}
 
 function FleetTracking() {
     const [vehicles, setVehicles] = useState([]);
@@ -6,56 +22,99 @@ function FleetTracking() {
     const [refreshing, setRefreshing] = useState(false);
     const [error, setError] = useState("");
     const [searchTerm, setSearchTerm] = useState("");
+    const requestInProgress = useRef(false);
 
-    const fetchFleetData = async () => {
+    const fetchFleetData = useCallback(async (signal) => {
+        if (requestInProgress.current) return;
+        requestInProgress.current = true;
+
         try {
             setError("");
             setRefreshing(true);
             const token = sessionStorage.getItem("ai_basket_token");
 
-            const headers = { Authorization: `Bearer ${token}` };
+            const headers = token ? { Authorization: `Bearer ${token}` } : {};
+            const [vehiclesRes, gpsRes] = await Promise.all([
+                fetch(`${API}/vehicles`, { headers, signal }),
+                fetch(`${API}/gps`, { headers, signal })
+            ]);
+            if (!vehiclesRes.ok || !gpsRes.ok) {
+                throw new Error("Failed to fetch live fleet data.");
+            }
 
-            // 1. Fetch all vehicles
-            const vehiclesRes = await fetch("https://a1-basket-backend.onrender.com/api/vehicles", { headers });
-            if (!vehiclesRes.ok) throw new Error("Failed to fetch vehicles");
-            const vehiclesData = await vehiclesRes.json();
+            const [vehiclesData, gpsData] = await Promise.all([
+                vehiclesRes.json(),
+                gpsRes.json()
+            ]);
+            if (!Array.isArray(vehiclesData) || !Array.isArray(gpsData)) {
+                throw new Error("The server returned invalid fleet data.");
+            }
 
-            // 2. Fetch all GPS locations
-            const gpsRes = await fetch("https://a1-basket-backend.onrender.com/api/gps", { headers });
-            const gpsData = await gpsRes.json();
+            const latestGpsByVehicle = new Map();
+            gpsData.forEach((gps) => {
+                const vehicleId = typeof gps.vehicle === "string"
+                    ? gps.vehicle
+                    : gps.vehicle?._id;
+                if (!vehicleId) return;
 
-            // 3. Merge GPS data into Vehicles
-            const mergedData = vehiclesData.map(vehicle => {
-                // Find the latest GPS ping for this vehicle
-                const latestGps = gpsData.find(gps => 
-                    gps.vehicle?._id === vehicle._id || gps.vehicle === vehicle._id
-                );
-                
+                const existing = latestGpsByVehicle.get(String(vehicleId));
+                if (
+                    !existing ||
+                    new Date(gps.timestamp) > new Date(existing.timestamp)
+                ) {
+                    latestGpsByVehicle.set(String(vehicleId), gps);
+                }
+            });
+
+            const mergedData = vehiclesData.map((vehicle) => {
+                const latestGps = latestGpsByVehicle.get(String(vehicle._id));
                 return {
                     ...vehicle,
-                    latitude: latestGps ? latestGps.latitude : null,
-                    longitude: latestGps ? latestGps.longitude : null,
-                    speed: latestGps ? latestGps.speed : 0,
+                    latitude: latestGps?.latitude ?? null,
+                    longitude: latestGps?.longitude ?? null,
+                    speed: Number(latestGps?.speed) || 0,
                     timestamp: latestGps ? latestGps.timestamp : null,
-                    isMoving: latestGps ? Number(latestGps.speed) > 0 : false
+                    isMoving: Number(latestGps?.speed) > 0
                 };
             });
 
-            setVehicles(mergedData);
+            if (!signal?.aborted) {
+                setVehicles(mergedData);
+            }
         } catch (err) {
-            console.error(err);
-            setError("Unable to load fleet data. Please try again.");
+            if (err.name !== "AbortError" && !signal?.aborted) {
+                console.error("Failed to load fleet data:", err);
+                setError(err.message || "Unable to load fleet data. Please try again.");
+            }
         } finally {
-            setLoading(false);
-            setRefreshing(false);
+            requestInProgress.current = false;
+            if (!signal?.aborted) {
+                setLoading(false);
+                setRefreshing(false);
+            }
         }
-    };
+    }, []);
 
     useEffect(() => {
-        fetchFleetData();
-        const interval = setInterval(fetchFleetData, 5000);
-        return () => clearInterval(interval);
-    }, []);
+        let active = true;
+        let timeout;
+        let controller;
+
+        const refresh = async () => {
+            controller = new AbortController();
+            await fetchFleetData(controller.signal);
+            if (active) {
+                timeout = setTimeout(refresh, 5000);
+            }
+        };
+
+        timeout = setTimeout(refresh, 0);
+        return () => {
+            active = false;
+            clearTimeout(timeout);
+            controller?.abort();
+        };
+    }, [fetchFleetData]);
 
     const formatTime = (timestamp) => {
         if (!timestamp) return "-";
@@ -73,9 +132,16 @@ function FleetTracking() {
         );
     });
 
-    const activeVehicles = vehicles.filter((v) => v.status?.toLowerCase() === "active").length;
-    const movingVehicles = vehicles.filter((v) => v.isMoving).length;
-    const idleVehicles = vehicles.filter((v) => !v.isMoving).length;
+    const onTripVehicles = useMemo(
+        () => vehicles.filter((vehicle) => vehicle.status === "ON TRIP"),
+        [vehicles]
+    );
+    const mappedVehicles = useMemo(
+        () => onTripVehicles.filter(hasCoordinates),
+        [onTripVehicles]
+    );
+    const movingVehicles = onTripVehicles.filter((vehicle) => vehicle.isMoving).length;
+    const idleVehicles = onTripVehicles.length - movingVehicles;
 
     return (
         <div className="standard-page-wrapper">
@@ -97,7 +163,7 @@ function FleetTracking() {
                             </span>
                         </div>
                         <p style={{ margin: '8px 0 0', color: 'var(--text-light)', fontSize: '15px' }}>
-                            Monitor your fleet and track vehicle locations in real time.
+                            Monitor live locations for vehicles on delivery and procurement trips.
                         </p>
                     </div>
                     <button className="primary-button" onClick={fetchFleetData} disabled={refreshing} style={{ flexShrink: 0 }}>
@@ -124,8 +190,8 @@ function FleetTracking() {
                     <div style={{ background: 'white', border: '1px solid var(--border)', borderRadius: '16px', padding: '24px', display: 'flex', alignItems: 'center', gap: '16px' }}>
                         <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: '#e8f5ed', color: 'var(--green)', display: 'grid', placeItems: 'center', fontSize: '20px' }}>🚛</div>
                         <div>
-                            <span style={{ display: 'block', color: 'var(--text-light)', fontSize: '13px', fontWeight: '600' }}>Active Vehicles</span>
-                            <div style={{ fontSize: '24px', fontWeight: '800', color: 'var(--text)' }}>{activeVehicles}</div>
+                            <span style={{ display: 'block', color: 'var(--text-light)', fontSize: '13px', fontWeight: '600' }}>On Trip</span>
+                            <div style={{ fontSize: '24px', fontWeight: '800', color: 'var(--text)' }}>{onTripVehicles.length}</div>
                         </div>
                     </div>
                     <div style={{ background: 'white', border: '1px solid var(--border)', borderRadius: '16px', padding: '24px', display: 'flex', alignItems: 'center', gap: '16px' }}>
@@ -138,11 +204,45 @@ function FleetTracking() {
                     <div style={{ background: 'white', border: '1px solid var(--border)', borderRadius: '16px', padding: '24px', display: 'flex', alignItems: 'center', gap: '16px' }}>
                         <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: '#fff3e5', color: '#d48a27', display: 'grid', placeItems: 'center', fontSize: '20px' }}>⏸️</div>
                         <div>
-                            <span style={{ display: 'block', color: 'var(--text-light)', fontSize: '13px', fontWeight: '600' }}>Idle</span>
+                            <span style={{ display: 'block', color: 'var(--text-light)', fontSize: '13px', fontWeight: '600' }}>Not Moving</span>
                             <div style={{ fontSize: '24px', fontWeight: '800', color: 'var(--text)' }}>{idleVehicles}</div>
                         </div>
                     </div>
                 </div>
+
+                <section style={{ background: 'white', border: '1px solid var(--border)', borderRadius: '18px', overflow: 'hidden', marginBottom: '30px' }}>
+                    <div style={{ padding: '20px 24px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+                        <div>
+                            <h2 style={{ margin: 0, fontFamily: 'Manrope, sans-serif', fontSize: '18px', color: 'var(--text)' }}>Live Trip Map</h2>
+                            <p style={{ margin: '6px 0 0', color: 'var(--text-light)', fontSize: '13px' }}>
+                                {mappedVehicles.length} of {onTripVehicles.length} on-trip vehicle{onTripVehicles.length === 1 ? "" : "s"} reporting a location
+                            </p>
+                        </div>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: 'var(--green)', fontSize: '12px', fontWeight: '700' }}>
+                            <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--green)', animation: 'pulse 2s infinite' }}></span>
+                            Refreshes every 5 seconds
+                        </span>
+                    </div>
+                    {mappedVehicles.length > 0 ? (
+                        <Suspense fallback={<div style={{ height: '440px', display: 'grid', placeItems: 'center', color: 'var(--text-light)' }}>Loading map...</div>}>
+                            <FleetMap vehicles={mappedVehicles} formatTime={formatTime} />
+                        </Suspense>
+                    ) : (
+                        <div style={{ minHeight: '220px', padding: '40px 24px', display: 'grid', placeContent: 'center', textAlign: 'center', color: 'var(--text-light)' }}>
+                            <div style={{ fontSize: '30px', marginBottom: '10px' }}>📍</div>
+                            <strong style={{ color: 'var(--text)' }}>
+                                {onTripVehicles.length > 0
+                                    ? "Waiting for GPS location"
+                                    : "No vehicles currently on a trip"}
+                            </strong>
+                            <span style={{ marginTop: '6px', fontSize: '13px' }}>
+                                {onTripVehicles.length > 0
+                                    ? "The map will appear when an on-trip vehicle sends its first GPS ping."
+                                    : "Vehicles on delivery or procurement trips will appear here."}
+                            </span>
+                        </div>
+                    )}
+                </section>
 
                 {/* TABLE */}
                 <section style={{ background: 'white', border: '1px solid var(--border)', borderRadius: '18px', overflow: 'hidden' }}>
@@ -186,7 +286,7 @@ function FleetTracking() {
                                     {filteredVehicles.map((vehicle) => {
                                         const driver = vehicle.driver || {};
                                         const isMoving = vehicle.isMoving;
-                                        const isActive = vehicle.status?.toLowerCase() === "active";
+                                        const isActive = vehicle.status === "ON TRIP";
 
                                         return (
                                             <tr key={vehicle._id} style={{ borderBottom: '1px solid #edf1ee' }}>
@@ -204,7 +304,7 @@ function FleetTracking() {
                                                 </td>
                                                 <td style={{ padding: '16px 20px', color: 'var(--text)' }}>{driver.name || "Not Assigned"}</td>
                                                 <td style={{ padding: '16px 20px' }}>
-                                                    {vehicle.latitude ? (
+                                                    {hasCoordinates(vehicle) ? (
                                                         <>
                                                             <div style={{ color: 'var(--text)', fontSize: '13px', fontWeight: '600' }}>Lat: {Number(vehicle.latitude).toFixed(5)}</div>
                                                             <div style={{ color: 'var(--text-light)', fontSize: '11px', marginTop: '2px' }}>Lng: {Number(vehicle.longitude).toFixed(5)}</div>

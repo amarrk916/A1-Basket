@@ -1,66 +1,10 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useAuth } from "../context/AuthContext";
 
-function Alerts() {
-    const [products, setProducts] = useState([]);
-    const [vehicles, setVehicles] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState("");
+const API = "https://a1-basket-backend.onrender.com/api";
 
-    const fetchAlertsData = async () => {
-        try {
-            setError("");
-            
-            // Get token for authentication
-            const token = sessionStorage.getItem("ai_basket_token");
-            const headers = {
-                ...(token ? { Authorization: `Bearer ${token}` } : {})
-            };
-
-            const [pRes, vRes] = await Promise.all([
-                fetch("https://a1-basket-backend.onrender.com/api/products", { headers }),
-                fetch("https://a1-basket-backend.onrender.com/api/vehicles", { headers }),
-            ]);
-
-            if (!pRes.ok || !vRes.ok) throw new Error("Failed to fetch data");
-
-            setProducts(await pRes.json());
-            setVehicles(await vRes.json());
-        } catch (err) {
-            console.error(err);
-            setError("Unable to load alerts. Please ensure you are logged in.");
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    useEffect(() => {
-        fetchAlertsData();
-        const interval = setInterval(fetchAlertsData, 10000);
-        return () => clearInterval(interval);
-    }, []);
-
-    // --- CALCULATIONS ---
-    const lowStockProducts = products.filter(p => p.quantity > 0 && p.quantity <= p.minimumStock);
-    const outOfStockProducts = products.filter(p => p.quantity === 0);
-    
-    const today = new Date();
-    const thirtyDaysFromNow = new Date();
-    thirtyDaysFromNow.setDate(today.getDate() + 30);
-    const nearExpiryProducts = products.filter((p) => {
-        if (!p.expiryDate) return false;
-        const expiry = new Date(p.expiryDate);
-        return expiry >= today && expiry <= thirtyDaysFromNow;
-    });
-
-    const vehiclesOnTrip = vehicles.filter(v => v.status === "ON TRIP");
-    const vehiclesMaintenance = vehicles.filter(v => v.status === "MAINTENANCE");
-
-    const formatDate = (date) => {
-        if (!date) return "-";
-        return new Date(date).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
-    };
-
-    const StatCard = ({ title, value, icon, color, bg }) => (
+function StatCard({ title, value, icon, color, bg }) {
+    return (
         <div style={{ background: 'white', border: '1px solid var(--border)', borderRadius: '16px', padding: '24px', display: 'flex', alignItems: 'center', gap: '16px' }}>
             <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: bg, color: color, display: 'grid', placeItems: 'center', fontSize: '20px', flexShrink: 0 }}>{icon}</div>
             <div>
@@ -69,31 +13,146 @@ function Alerts() {
             </div>
         </div>
     );
+}
 
-    const AlertTable = ({ title, data, columns, renderRow }) => {
-        if (data.length === 0) return null;
-        return (
-            <section style={{ background: 'white', border: '1px solid var(--border)', borderRadius: '18px', overflow: 'hidden', marginBottom: '30px' }}>
-                <div style={{ padding: '20px 24px', borderBottom: '1px solid var(--border)' }}>
-                    <h2 style={{ margin: 0, fontFamily: 'Manrope, sans-serif', fontSize: '18px' }}>{title}</h2>
-                    <p style={{ margin: '6px 0 0', color: 'var(--text-light)', fontSize: '13px' }}>{data.length} item{data.length !== 1 ? 's' : ''} requiring attention.</p>
-                </div>
-                <div style={{ overflowX: 'auto' }}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: '800px' }}>
-                        <thead>
-                            <tr style={{ background: '#f7faf8', borderBottom: '1px solid var(--border)' }}>
-                                {columns.map((col, i) => (
-                                    <th key={i} style={{ padding: '16px 20px', fontSize: '11px', fontWeight: '800', textTransform: 'uppercase', color: 'var(--text-light)', letterSpacing: '0.5px' }}>{col}</th>
-                                ))}
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {data.map(renderRow)}
-                        </tbody>
-                    </table>
-                </div>
-            </section>
-        );
+function AlertTable({ title, data, columns, renderRow }) {
+    if (data.length === 0) return null;
+    return (
+        <section style={{ background: 'white', border: '1px solid var(--border)', borderRadius: '18px', overflow: 'hidden', marginBottom: '30px' }}>
+            <div style={{ padding: '20px 24px', borderBottom: '1px solid var(--border)' }}>
+                <h2 style={{ margin: 0, fontFamily: 'Manrope, sans-serif', fontSize: '18px' }}>{title}</h2>
+                <p style={{ margin: '6px 0 0', color: 'var(--text-light)', fontSize: '13px' }}>{data.length} item{data.length !== 1 ? 's' : ''} requiring attention.</p>
+            </div>
+            <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: '800px' }}>
+                    <thead>
+                        <tr style={{ background: '#f7faf8', borderBottom: '1px solid var(--border)' }}>
+                            {columns.map((col, i) => (
+                                <th key={i} style={{ padding: '16px 20px', fontSize: '11px', fontWeight: '800', textTransform: 'uppercase', color: 'var(--text-light)', letterSpacing: '0.5px' }}>{col}</th>
+                            ))}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {data.map(renderRow)}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    );
+}
+
+function Alerts() {
+    const { token, logout } = useAuth();
+    const [products, setProducts] = useState([]);
+    const [vehicles, setVehicles] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+
+    const fetchAlertsData = useCallback(async (signal) => {
+        try {
+            setError("");
+            const headers = {
+                ...(token ? { Authorization: `Bearer ${token}` } : {})
+            };
+
+            const [pRes, vRes] = await Promise.all([
+                fetch(`${API}/products`, { headers, signal }),
+                fetch(`${API}/vehicles`, { headers, signal }),
+            ]);
+
+            if (pRes.status === 401 || vRes.status === 401) {
+                logout();
+                throw new Error("Your session has expired. Please log in again.");
+            }
+
+            const [productData, vehicleData] = await Promise.all([
+                pRes.json(),
+                vRes.json()
+            ]);
+
+            if (!pRes.ok || !vRes.ok) {
+                throw new Error(
+                    productData.message ||
+                    vehicleData.message ||
+                    "Failed to fetch alerts data."
+                );
+            }
+            if (!Array.isArray(productData) || !Array.isArray(vehicleData)) {
+                throw new Error("The server returned invalid alerts data.");
+            }
+
+            setProducts(productData);
+            setVehicles(vehicleData);
+        } catch (err) {
+            if (err.name === "AbortError") return;
+            console.error(err);
+            setError(err.message || "Unable to load alerts.");
+        } finally {
+            if (!signal?.aborted) {
+                setLoading(false);
+            }
+        }
+    }, [logout, token]);
+
+    useEffect(() => {
+        let active = true;
+        let timeout;
+        let controller;
+
+        const refresh = async () => {
+            controller = new AbortController();
+            await fetchAlertsData(controller.signal);
+            if (active) {
+                timeout = setTimeout(refresh, 10000);
+            }
+        };
+
+        timeout = setTimeout(refresh, 0);
+        return () => {
+            active = false;
+            clearTimeout(timeout);
+            controller?.abort();
+        };
+    }, [fetchAlertsData]);
+
+    // --- CALCULATIONS ---
+    const lowStockProducts = products.filter((p) =>
+        Number(p.quantity) > 0 &&
+        Number(p.quantity) <= Number(p.minimumStock)
+    );
+    const outOfStockProducts = products.filter((p) => Number(p.quantity) === 0);
+    
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const thirtyDaysFromNow = new Date(today);
+    thirtyDaysFromNow.setDate(thirtyDaysFromNow.getDate() + 30);
+    thirtyDaysFromNow.setHours(23, 59, 59, 999);
+    const nearExpiryProducts = products.reduce((nearExpiry, p) => {
+        const batchDates = (p.stockBatches || [])
+            .filter((batch) => Number(batch.quantity) > 0 && batch.expiryDate)
+            .map((batch) => new Date(batch.expiryDate))
+            .filter((date) => Number.isFinite(date.getTime()));
+        const expiryDates = batchDates.length > 0
+            ? batchDates
+            : p.expiryDate
+                ? [new Date(p.expiryDate)]
+                : [];
+        const alertExpiryDate = expiryDates
+            .filter((expiry) => expiry >= today && expiry <= thirtyDaysFromNow)
+            .sort((left, right) => left - right)[0];
+
+        if (alertExpiryDate) {
+            nearExpiry.push({ ...p, alertExpiryDate });
+        }
+        return nearExpiry;
+    }, []);
+
+    const vehiclesOnTrip = vehicles.filter(v => v.status === "ON TRIP");
+    const vehiclesMaintenance = vehicles.filter(v => v.status === "MAINTENANCE");
+
+    const formatDate = (date) => {
+        if (!date) return "-";
+        return new Date(date).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
     };
 
     if (loading) {
@@ -145,6 +204,7 @@ function Alerts() {
                             <StatCard title="Low Stock" value={lowStockProducts.length} icon="!" bg="#fff3dc" color="#a66a0b" />
                             <StatCard title="Near Expiry" value={nearExpiryProducts.length} icon="⌛" bg="#f6f1ff" color="#8563cb" />
                             <StatCard title="Vehicles On Trip" value={vehiclesOnTrip.length} icon="🚚" bg="#eaf1ff" color="#3b76bd" />
+                            <StatCard title="Vehicles in Maintenance" value={vehiclesMaintenance.length} icon="🛠️" bg="#fff3dc" color="#a66a0b" />
                         </div>
 
                         {!hasAlerts ? (
@@ -203,7 +263,7 @@ function Alerts() {
                                             <td style={{ padding: '16px 20px', fontWeight: '700', color: '#5268d8' }}>{product.productId}</td>
                                             <td style={{ padding: '16px 20px', fontWeight: '700', color: 'var(--text)' }}>{product.name}</td>
                                             <td style={{ padding: '16px 20px', color: 'var(--text-light)' }}>{product.category}</td>
-                                            <td style={{ padding: '16px 20px', color: '#8563cb', fontWeight: '700' }}>{formatDate(product.expiryDate)}</td>
+                                            <td style={{ padding: '16px 20px', color: '#8563cb', fontWeight: '700' }}>{formatDate(product.alertExpiryDate)}</td>
                                             <td style={{ padding: '16px 20px' }}>{product.quantity}</td>
                                             <td style={{ padding: '16px 20px' }}>
                                                 <span style={{ padding: '6px 10px', background: '#f6f1ff', color: '#8563cb', borderRadius: '20px', fontSize: '11px', fontWeight: '700' }}>Near Expiry</span>

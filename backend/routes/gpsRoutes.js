@@ -95,23 +95,38 @@ async function saveDeviceLocation(req, res) {
 
 router.get("/", async (req, res) => {
     try {
-        const locations =
-            await GPSLocation.find()
-                .populate(
-                    {
-                        path: "vehicle",
-                        select:
-                            "vehicleId type registrationNumber driver status purpose",
-                        populate: {
-                            path: "driver",
-                            select:
-                                "driverId name phone status"
-                        }
-                    }
-                )
-                .sort({
+        const latestLocations = await GPSLocation.aggregate([
+            {
+                $sort: {
+                    vehicle: 1,
                     timestamp: -1
-                });
+                }
+            },
+            {
+                $group: {
+                    _id: "$vehicle",
+                    location: { $first: "$$ROOT" }
+                }
+            },
+            {
+                $replaceRoot: {
+                    newRoot: "$location"
+                }
+            },
+            {
+                $sort: {
+                    timestamp: -1
+                }
+            }
+        ]);
+        const locations = await GPSLocation.populate(latestLocations, {
+            path: "vehicle",
+            select: "vehicleId type registrationNumber driver status purpose",
+            populate: {
+                path: "driver",
+                select: "driverId name phone status"
+            }
+        });
 
         res.json(locations);
 

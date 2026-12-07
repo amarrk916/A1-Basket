@@ -33,6 +33,8 @@ const gpsLocationSchema = new mongoose.Schema(
     }
 );
 
+gpsLocationSchema.index({ vehicle: 1, timestamp: -1 });
+
 module.exports = mongoose.model(
     "GPSLocation",
     gpsLocationSchema

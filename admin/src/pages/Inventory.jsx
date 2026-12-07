@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useCallback } from "react";
+import { useEffect, useMemo, useState, useCallback, useRef } from "react";
 
 const API = "https://a1-basket-backend.onrender.com/api";
 const getToken = () => sessionStorage.getItem("ai_basket_token");
@@ -18,6 +18,43 @@ async function apiRequest(path, options = {}) {
     return data;
 }
 
+function getNextExpiryDate(product) {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const endOfWindow = new Date(today);
+    endOfWindow.setDate(endOfWindow.getDate() + 30);
+    endOfWindow.setHours(23, 59, 59, 999);
+
+    const batchDates = (product.stockBatches || [])
+        .filter((batch) => Number(batch.quantity) > 0 && batch.expiryDate)
+        .map((batch) => new Date(batch.expiryDate))
+        .filter((date) => Number.isFinite(date.getTime()));
+    const expiryDates = batchDates.length > 0
+        ? batchDates
+        : product.expiryDate
+            ? [new Date(product.expiryDate)]
+            : [];
+
+    return expiryDates
+        .filter((date) =>
+            Number.isFinite(date.getTime()) &&
+            date >= today &&
+            date <= endOfWindow
+        )
+        .sort((left, right) => left - right)[0] || null;
+}
+
+function getRealStatus(product) {
+    const quantity = Number(product.quantity || 0);
+    const minimum = Number(product.minimumStock || 0);
+
+    if (quantity <= 0) return "Out of Stock";
+    if (quantity <= minimum) return "Low Stock";
+    if (getNextExpiryDate(product)) return "Near Expiry";
+
+    return "Healthy";
+}
+
 function Inventory() {
     const [products, setProducts] = useState([]);
     const [search, setSearch] = useState("");
@@ -25,53 +62,39 @@ function Inventory() {
     const [status, setStatus] = useState("All");
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
+    const [updatingProducts, setUpdatingProducts] = useState({});
+    const updatingProductIds = useRef(new Set());
 
-    const loadInventory = useCallback(async () => {
+    const loadInventory = useCallback(async (signal) => {
         try {
             setError("");
-            const data = await apiRequest("/products");
-            setProducts(Array.isArray(data) ? data : data.products || []);
+            const data = await apiRequest("/products", { signal });
+            const productList = Array.isArray(data) ? data : data?.products;
+            if (!Array.isArray(productList)) {
+                throw new Error("The server returned invalid inventory data.");
+            }
+            if (!signal?.aborted) {
+                setProducts(productList);
+            }
         } catch (err) {
+            if (err.name === "AbortError" || signal?.aborted) return;
             console.error("Failed to load inventory:", err);
             setError(err.message || "Unable to load inventory.");
         } finally {
-            setLoading(false);
+            if (!signal?.aborted) {
+                setLoading(false);
+            }
         }
     }, []);
 
     useEffect(() => {
-        loadInventory();
+        const controller = new AbortController();
+        const timeout = setTimeout(() => loadInventory(controller.signal), 0);
+        return () => {
+            clearTimeout(timeout);
+            controller.abort();
+        };
     }, [loadInventory]);
-
-    // Helper to calculate real status based on backend data
-    const getNextExpiryDate = (product) => {
-        const batchDates = (product.stockBatches || [])
-            .filter((batch) => Number(batch.quantity) > 0 && batch.expiryDate)
-            .map((batch) => new Date(batch.expiryDate))
-            .filter((date) => Number.isFinite(date.getTime()))
-            .sort((left, right) => left - right);
-
-        return batchDates[0] || (product.expiryDate ? new Date(product.expiryDate) : null);
-    };
-
-    const getRealStatus = (product) => {
-        const quantity = Number(product.quantity || 0);
-        const minimum = Number(product.minimumStock || 0);
-        
-        if (quantity <= 0) return "Out of Stock";
-        if (quantity <= minimum) return "Low Stock";
-        
-        // Check if expiring within 30 days
-        const expiry = getNextExpiryDate(product);
-        if (expiry) {
-            const today = new Date();
-            const diffTime = expiry - today;
-            const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-            if (diffDays >= 0 && diffDays <= 30) return "Near Expiry";
-        }
-        
-        return "Healthy";
-    };
 
     const categories = useMemo(() => {
         const cats = ["All", ...new Set(products.map((item) => item.category).filter(Boolean))];
@@ -103,8 +126,12 @@ function Inventory() {
     const healthPercentage = totalProducts === 0 ? 0 : Math.round((healthyCount / totalProducts) * 100);
 
     const updateStock = async (product, change) => {
+        if (updatingProductIds.current.has(product._id)) return;
         const newQuantity = Number(product.quantity || 0) + change;
         if (newQuantity < 0) return;
+
+        updatingProductIds.current.add(product._id);
+        setUpdatingProducts((current) => ({ ...current, [product._id]: true }));
 
         // Optimistic UI update
         setProducts((current) =>
@@ -122,6 +149,13 @@ function Inventory() {
             console.error("Stock update error:", err);
             alert(err.message || "Unable to update stock.");
             loadInventory(); // Revert on failure
+        } finally {
+            updatingProductIds.current.delete(product._id);
+            setUpdatingProducts((current) => {
+                const next = { ...current };
+                delete next[product._id];
+                return next;
+            });
         }
     };
 
@@ -332,9 +366,9 @@ function Inventory() {
                                                 </td>
                                                 <td style={{ padding: '16px 20px', textAlign: 'right' }}>
                                                     <div style={{ display: 'inline-flex', alignItems: 'center', border: '1px solid var(--border)', borderRadius: '8px', overflow: 'hidden' }}>
-                                                        <button onClick={() => updateStock(product, -1)} disabled={product.quantity <= 0} style={{ width: '32px', height: '32px', border: 'none', background: '#f8faf9', cursor: product.quantity <= 0 ? 'not-allowed' : 'pointer', fontSize: '16px', color: 'var(--text)' }}>−</button>
+                                                        <button onClick={() => updateStock(product, -1)} disabled={Number(product.quantity) <= 0 || updatingProducts[product._id]} style={{ width: '32px', height: '32px', border: 'none', background: '#f8faf9', cursor: Number(product.quantity) <= 0 || updatingProducts[product._id] ? 'not-allowed' : 'pointer', fontSize: '16px', color: 'var(--text)' }}>−</button>
                                                         <span style={{ width: '36px', textAlign: 'center', fontSize: '13px', fontWeight: '600' }}>{product.quantity}</span>
-                                                        <button onClick={() => updateStock(product, 1)} style={{ width: '32px', height: '32px', border: 'none', background: '#f8faf9', cursor: 'pointer', fontSize: '16px', color: 'var(--text)' }}>+</button>
+                                                        <button onClick={() => updateStock(product, 1)} disabled={updatingProducts[product._id]} style={{ width: '32px', height: '32px', border: 'none', background: '#f8faf9', cursor: updatingProducts[product._id] ? 'not-allowed' : 'pointer', fontSize: '16px', color: 'var(--text)' }}>+</button>
                                                     </div>
                                                 </td>
                                             </tr>
