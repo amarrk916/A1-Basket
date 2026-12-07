@@ -50,6 +50,14 @@ const employeeSchema = new mongoose.Schema(
             required: true
         },
 
+        rfidCardUid: {
+            type: String,
+            trim: true,
+            uppercase: true,
+            unique: true,
+            sparse: true
+        },
+
         status: {
             type: String,
             enum: ["ACTIVE", "INACTIVE"],

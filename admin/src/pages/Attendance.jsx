@@ -49,6 +49,9 @@ function Attendance() {
     useEffect(() => {
         fetchEmployees();
         fetchAttendance();
+
+        const attendanceRefresh = setInterval(fetchAttendance, 10000);
+        return () => clearInterval(attendanceRefresh);
     }, [fetchEmployees, fetchAttendance]);
 
     const handleChange = (e) => {

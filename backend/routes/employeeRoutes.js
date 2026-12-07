@@ -5,6 +5,7 @@ const {
     authenticateToken,
     allowRoles
 } = require("../middleware/authMiddleware");
+const { normalizeRfidUid } = require("../utils/rfid");
 
 const router = express.Router();
 
@@ -39,7 +40,8 @@ router.post("/", async (req, res) => {
             role,
             department,
             salary,
-            joiningDate
+            joiningDate,
+            rfidCardUid
         } = req.body;
 
         if (
@@ -67,6 +69,16 @@ router.post("/", async (req, res) => {
             });
         }
 
+        const normalizedRfidCardUid = rfidCardUid === undefined
+            ? ""
+            : normalizeRfidUid(rfidCardUid);
+
+        if (normalizedRfidCardUid === null) {
+            return res.status(400).json({
+                message: "RFID card UID must be a valid 4, 7, or 10-byte hexadecimal UID."
+            });
+        }
+
         const employee = new Employee({
             employeeId: `EMP${Date.now()}`,
             name: name.trim(),
@@ -79,6 +91,7 @@ router.post("/", async (req, res) => {
                     : "",
             salary: numericSalary,
             joiningDate,
+            ...(normalizedRfidCardUid ? { rfidCardUid: normalizedRfidCardUid } : {}),
             status: "ACTIVE"
         });
 
@@ -87,6 +100,12 @@ router.post("/", async (req, res) => {
         res.status(201).json(savedEmployee);
     } catch (error) {
         console.error("Create employee error:", error.message);
+
+        if (error.code === 11000 && error.keyPattern?.rfidCardUid) {
+            return res.status(409).json({
+                message: "This RFID card is already assigned to another employee."
+            });
+        }
 
         res.status(400).json({
             message: "Failed to create employee. Check the submitted details."
@@ -104,7 +123,8 @@ router.patch("/:id", async (req, res) => {
             "role",
             "department",
             "salary",
-            "joiningDate"
+            "joiningDate",
+            "rfidCardUid"
         ];
 
         const submittedFields = Object.keys(req.body);
@@ -153,6 +173,24 @@ router.patch("/:id", async (req, res) => {
         }
 
         const updates = { ...req.body };
+        let clearRfidCardUid = false;
+
+        if (updates.rfidCardUid !== undefined) {
+            const normalizedRfidCardUid = normalizeRfidUid(updates.rfidCardUid);
+
+            if (normalizedRfidCardUid === null) {
+                return res.status(400).json({
+                    message: "RFID card UID must be a valid 4, 7, or 10-byte hexadecimal UID."
+                });
+            }
+
+            if (normalizedRfidCardUid) {
+                updates.rfidCardUid = normalizedRfidCardUid;
+            } else {
+                delete updates.rfidCardUid;
+                clearRfidCardUid = true;
+            }
+        }
 
         for (const field of [
             "name",
@@ -166,9 +204,14 @@ router.patch("/:id", async (req, res) => {
             }
         }
 
+        const updateOperation = { $set: updates };
+        if (clearRfidCardUid) {
+            updateOperation.$unset = { rfidCardUid: 1 };
+        }
+
         const updatedEmployee = await Employee.findByIdAndUpdate(
             req.params.id,
-            { $set: updates },
+            updateOperation,
             {
                 new: true,
                 runValidators: true
@@ -184,6 +227,12 @@ router.patch("/:id", async (req, res) => {
         res.json(updatedEmployee);
     } catch (error) {
         console.error("Update employee error:", error.message);
+
+        if (error.code === 11000 && error.keyPattern?.rfidCardUid) {
+            return res.status(409).json({
+                message: "This RFID card is already assigned to another employee."
+            });
+        }
 
         res.status(400).json({
             message: "Failed to update employee. Check the submitted details."

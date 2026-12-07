@@ -10,6 +10,8 @@ function Employees() {
     const [showForm, setShowForm] = useState(false);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
+    const [savingRfidEmployeeId, setSavingRfidEmployeeId] = useState("");
+    const [rfidDrafts, setRfidDrafts] = useState({});
     const [error, setError] = useState("");
     const [search, setSearch] = useState("");
     const [departmentFilter, setDepartmentFilter] = useState("ALL");
@@ -22,7 +24,8 @@ function Employees() {
         role: "",
         department: "",
         salary: "",
-        joiningDate: ""
+        joiningDate: "",
+        rfidCardUid: ""
     };
 
     const [formData, setFormData] = useState(emptyForm);
@@ -56,7 +59,16 @@ function Employees() {
 
         try {
             const data = await apiRequest(API_URL);
-            setEmployees(Array.isArray(data) ? data : []);
+            const employeeList = Array.isArray(data) ? data : [];
+            setEmployees(employeeList);
+            setRfidDrafts(
+                Object.fromEntries(
+                    employeeList.map((employee) => [
+                        employee._id,
+                        employee.rfidCardUid || ""
+                    ])
+                )
+            );
         } catch (err) {
             console.error("Failed to fetch employees:", err);
             setError(err.message || "Failed to load employees.");
@@ -87,11 +99,16 @@ function Employees() {
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     ...formData,
-                    salary: Number(formData.salary)
+                    salary: Number(formData.salary),
+                    rfidCardUid: formData.rfidCardUid.trim().toUpperCase()
                 })
             });
 
             setEmployees((current) => [data, ...current]);
+            setRfidDrafts((current) => ({
+                ...current,
+                [data._id]: data.rfidCardUid || ""
+            }));
             setFormData(emptyForm);
             setShowForm(false);
         } catch (err) {
@@ -99,6 +116,40 @@ function Employees() {
             setError(err.message || "Failed to add employee.");
         } finally {
             setSaving(false);
+        }
+    };
+
+    const updateRfidCard = async (employee) => {
+        setSavingRfidEmployeeId(employee._id);
+        setError("");
+
+        try {
+            const rfidCardUid = (
+                rfidDrafts[employee._id] ??
+                employee.rfidCardUid ??
+                ""
+            ).trim().toUpperCase();
+            const data = await apiRequest(
+                `${API_URL}/${employee._id}`,
+                {
+                    method: "PATCH",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ rfidCardUid })
+                }
+            );
+
+            setEmployees((current) =>
+                current.map((item) => item._id === employee._id ? data : item)
+            );
+            setRfidDrafts((current) => ({
+                ...current,
+                [employee._id]: data.rfidCardUid || ""
+            }));
+        } catch (err) {
+            console.error("Failed to update employee RFID card:", err);
+            setError(err.message || "Failed to update employee RFID card.");
+        } finally {
+            setSavingRfidEmployeeId("");
         }
     };
 
@@ -278,6 +329,11 @@ function Employees() {
                                     <label style={{ display: 'block', marginBottom: '8px', fontSize: '12px', fontWeight: '700', color: '#59675f' }}>Joining Date *</label>
                                     <input type="date" name="joiningDate" value={formData.joiningDate} onChange={handleChange} required />
                                 </div>
+                                <div>
+                                    <label style={{ display: 'block', marginBottom: '8px', fontSize: '12px', fontWeight: '700', color: '#59675f' }}>RFID Card UID</label>
+                                    <input type="text" name="rfidCardUid" placeholder="e.g. 04A1B2C3" value={formData.rfidCardUid} onChange={handleChange} maxLength={20} autoCapitalize="characters" />
+                                    <small style={{ display: 'block', marginTop: '6px', color: 'var(--text-light)' }}>Scan the card with the ESP32 and enter the UID shown in Serial Monitor.</small>
+                                </div>
                             </div>
 
                             <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
@@ -357,6 +413,7 @@ function Employees() {
                                         <th>MONTHLY SALARY</th>
                                         <th>JOINING DATE</th>
                                         <th>STATUS</th>
+                                        <th>RFID CARD UID</th>
                                         <th>ACTION</th>
                                     </tr>
                                 </thead>
@@ -396,6 +453,30 @@ function Employees() {
                                                 <span className={`status-badge ${employee.status === "ACTIVE" ? "success" : "danger"}`}>
                                                     {employee.status || "UNKNOWN"}
                                                 </span>
+                                            </td>
+                                            <td>
+                                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: '220px' }}>
+                                                    <input
+                                                        type="text"
+                                                        aria-label={`RFID card UID for ${employee.name}`}
+                                                        placeholder="Card UID"
+                                                        value={rfidDrafts[employee._id] ?? employee.rfidCardUid ?? ""}
+                                                        onChange={(event) => setRfidDrafts((current) => ({
+                                                            ...current,
+                                                            [employee._id]: event.target.value.toUpperCase()
+                                                        }))}
+                                                        maxLength={20}
+                                                        style={{ minWidth: 0, width: '130px', height: '34px', padding: '0 8px', fontFamily: 'monospace' }}
+                                                    />
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => updateRfidCard(employee)}
+                                                        disabled={savingRfidEmployeeId === employee._id}
+                                                        style={{ height: '34px', padding: '0 10px', border: 'none', borderRadius: '6px', background: '#e8f5ed', color: 'var(--green)', fontSize: '12px', fontWeight: '700', cursor: 'pointer' }}
+                                                    >
+                                                        {savingRfidEmployeeId === employee._id ? "Saving..." : "Save"}
+                                                    </button>
+                                                </div>
                                             </td>
                                             <td>
                                                 <select

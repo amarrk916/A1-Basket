@@ -21,6 +21,10 @@ const attendanceSchema = new mongoose.Schema(
             type: Date
         },
 
+        lastRfidScanAt: {
+            type: Date
+        },
+
         status: {
             type: String,
             enum: [

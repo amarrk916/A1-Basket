@@ -1,8 +1,26 @@
 const express = require("express");
 const Attendance = require("../models/Attendance");
 const Employee = require("../models/Employee");
+const { normalizeRfidUid } = require("../utils/rfid");
+const requireDeviceApiKey = require("../middleware/deviceApiKey");
 
 const router = express.Router();
+const RFID_SCAN_COOLDOWN_MS = 15_000;
+const authenticateRfidDevice = requireDeviceApiKey("RFID_DEVICE_API_KEY");
+
+function respondWithRfidAttendance(res, attendance, employee, action, statusCode = 200) {
+    return res.status(statusCode).json({
+        action,
+        employee: {
+            employeeId: employee.employeeId,
+            name: employee.name
+        },
+        date: attendance.date,
+        checkIn: attendance.checkIn,
+        checkOut: attendance.checkOut,
+        workingHours: attendance.workingHours
+    });
+}
 
 
 /* GET ALL ATTENDANCE */
@@ -10,7 +28,7 @@ const router = express.Router();
 router.get("/", async (req, res) => {
     try {
         const attendance = await Attendance.find()
-            .populate("employee")
+            .populate("employee", "employeeId name role department")
             .sort({ date: -1 });
 
         res.json(attendance);
@@ -19,6 +37,125 @@ router.get("/", async (req, res) => {
         res.status(500).json({
             message: "Failed to fetch attendance",
             error: error.message
+        });
+    }
+});
+
+/* RFID DEVICE CHECK-IN / CHECK-OUT */
+
+router.post("/rfid/scan", authenticateRfidDevice, async (req, res) => {
+    try {
+        const cardUid = normalizeRfidUid(req.body.cardUid);
+
+        if (!cardUid) {
+            return res.status(400).json({
+                message: "A valid RFID card UID is required."
+            });
+        }
+
+        const employee = await Employee.findOne({
+            rfidCardUid: cardUid,
+            status: "ACTIVE"
+        }).select("employeeId name");
+
+        if (!employee) {
+            return res.status(404).json({
+                message: "No active employee is assigned to this RFID card."
+            });
+        }
+
+        const now = new Date();
+        const startOfDay = new Date(
+            now.getFullYear(),
+            now.getMonth(),
+            now.getDate()
+        );
+        const startOfNextDay = new Date(startOfDay);
+        startOfNextDay.setDate(startOfNextDay.getDate() + 1);
+
+        let attendance = await Attendance.findOne({
+            employee: employee._id,
+            date: {
+                $gte: startOfDay,
+                $lt: startOfNextDay
+            }
+        });
+
+        if (!attendance) {
+            attendance = new Attendance({
+                employee: employee._id,
+                date: startOfDay,
+                checkIn: now,
+                lastRfidScanAt: now,
+                status: "PRESENT"
+            });
+
+            await attendance.save();
+            return respondWithRfidAttendance(
+                res,
+                attendance,
+                employee,
+                "CHECK_IN",
+                201
+            );
+        }
+
+        if (attendance.status === "LEAVE") {
+            return res.status(409).json({
+                message: "Attendance is marked as leave; ask an admin to update it."
+            });
+        }
+
+        if (
+            attendance.lastRfidScanAt &&
+            now - attendance.lastRfidScanAt < RFID_SCAN_COOLDOWN_MS
+        ) {
+            const waitSeconds = Math.ceil(
+                (RFID_SCAN_COOLDOWN_MS - (now - attendance.lastRfidScanAt)) / 1000
+            );
+            return res.status(429).json({
+                message: `Card scanned recently. Try again in ${waitSeconds} seconds.`
+            });
+        }
+
+        if (!attendance.checkIn) {
+            attendance.checkIn = now;
+            attendance.status = "PRESENT";
+            attendance.lastRfidScanAt = now;
+            await attendance.save();
+
+            return respondWithRfidAttendance(
+                res,
+                attendance,
+                employee,
+                "CHECK_IN"
+            );
+        }
+
+        if (attendance.checkOut) {
+            return res.status(409).json({
+                message: "Attendance is already checked out for today."
+            });
+        }
+
+        attendance.checkOut = now;
+        attendance.lastRfidScanAt = now;
+        attendance.workingHours = Math.max(
+            0,
+            Number(((now - attendance.checkIn) / (1000 * 60 * 60)).toFixed(2))
+        );
+        await attendance.save();
+
+        return respondWithRfidAttendance(
+            res,
+            attendance,
+            employee,
+            "CHECK_OUT"
+        );
+    } catch (error) {
+        console.error("RFID attendance scan error:", error);
+        res.status(500).json({
+            message: "Failed to record RFID attendance."
         });
     }
 });
@@ -102,7 +239,8 @@ router.post("/", async (req, res) => {
 
         const populatedAttendance =
             await savedAttendance.populate(
-                "employee"
+                "employee",
+                "employeeId name role department"
             );
 
         res.status(201).json(
@@ -152,7 +290,8 @@ router.patch(
 
             const populated =
                 await updated.populate(
-                    "employee"
+                    "employee",
+                    "employeeId name role department"
                 );
 
             res.json(populated);
@@ -220,7 +359,8 @@ router.patch(
 
             const populated =
                 await updated.populate(
-                    "employee"
+                    "employee",
+                    "employeeId name role department"
                 );
 
             res.json(populated);
