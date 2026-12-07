@@ -1,9 +1,22 @@
 const express = require("express");
 const Procurement = require("../models/Procurement");
+const Product = require("../models/Product");
 const Vehicle = require("../models/Vehicle");
 const Driver = require("../models/Driver");
 
 const router = express.Router();
+
+function getStockStatus(quantity, minimumStock) {
+    if (quantity <= 0) {
+        return "Out of Stock";
+    }
+
+    if (quantity <= minimumStock) {
+        return "Low Stock";
+    }
+
+    return "Available";
+}
 
 
 /* =========================================================
@@ -325,7 +338,10 @@ router.patch(
     "/:id/status",
     async (req, res) => {
 
+        let session;
+
         try {
+            session = await Procurement.startSession();
 
             const { status } =
                 req.body;
@@ -354,147 +370,110 @@ router.patch(
             }
 
 
-            /* FIND PROCUREMENT */
+            await session.withTransaction(async () => {
+                const procurement =
+                    await Procurement.findById(
+                        req.params.id
+                    ).session(session);
 
-            const procurement =
-                await Procurement.findById(
-                    req.params.id
-                );
-
-            if (!procurement) {
-
-                return res.status(404).json({
-                    message:
+                if (!procurement) {
+                    const error = new Error(
                         "Procurement request not found"
-                });
-
-            }
-
-
-            /* SAVE NEW STATUS */
-
-            procurement.status =
-                status;
-
-
-            /* COMPLETION DATE */
-
-            if (
-                status ===
-                "COMPLETED"
-            ) {
-
-                procurement.completedDate =
-                    new Date();
-
-            }
-
-
-            await procurement.save();
-
-
-            /* =================================================
-               VEHICLE + DRIVER STATUS MANAGEMENT
-            ================================================= */
-
-            if (
-                procurement.vehicle
-            ) {
-
-                const vehicle =
-                    await Vehicle.findById(
-                        procurement.vehicle
-                    ).populate(
-                        "driver"
                     );
-
-
-                if (vehicle) {
-
-
-                    /* -----------------------------------------
-                       PROCUREMENT STARTED
-                    ----------------------------------------- */
-
-                    if (
-                        status ===
-                        "IN PROGRESS"
-                    ) {
-
-                        /* Vehicle is on trip */
-
-                        vehicle.status =
-                            "ON TRIP";
-
-
-                        await vehicle.save();
-
-
-                        /* Driver is busy */
-
-                        if (
-                            vehicle.driver
-                        ) {
-
-                            await Driver.findByIdAndUpdate(
-                                vehicle.driver._id,
-                                {
-                                    status:
-                                        "ASSIGNED"
-                                }
-                            );
-
-                        }
-
-                    }
-
-
-                    /* -----------------------------------------
-                       PROCUREMENT COMPLETED
-                    ----------------------------------------- */
-
-                    if (
-                        status ===
-                        "COMPLETED"
-                    ) {
-
-                        /* Vehicle becomes available */
-
-                        vehicle.status =
-                            "AVAILABLE";
-
-
-                        await vehicle.save();
-
-
-                        /* Driver becomes available */
-
-                        if (
-                            vehicle.driver
-                        ) {
-
-                            await Driver.findByIdAndUpdate(
-                                vehicle.driver._id,
-                                {
-                                    status:
-                                        "AVAILABLE"
-                                }
-                            );
-
-                        }
-
-                    }
-
+                    error.statusCode = 404;
+                    throw error;
                 }
 
-            }
+                if (
+                    procurement.status === "COMPLETED" &&
+                    status !== "COMPLETED"
+                ) {
+                    const error = new Error(
+                        "A completed procurement request cannot be reopened"
+                    );
+                    error.statusCode = 400;
+                    throw error;
+                }
+
+                const newlyCompleted =
+                    status === "COMPLETED" &&
+                    procurement.status !== "COMPLETED";
+
+                if (newlyCompleted) {
+                    for (const item of procurement.products) {
+                        const product = await Product.findById(
+                            item.productId
+                        ).session(session);
+
+                        if (!product) {
+                            const error = new Error(
+                                "A product in this procurement request no longer exists"
+                            );
+                            error.statusCode = 404;
+                            throw error;
+                        }
+
+                        product.quantity += item.quantity;
+                        product.status = getStockStatus(
+                            product.quantity,
+                            product.minimumStock
+                        );
+                        await product.save({ session });
+                    }
+
+                    procurement.completedDate = new Date();
+                }
+
+                procurement.status = status;
+                await procurement.save({ session });
+
+                /* =================================================
+                   VEHICLE + DRIVER STATUS MANAGEMENT
+                ================================================= */
+
+                if (procurement.vehicle) {
+                    const vehicle = await Vehicle.findById(
+                        procurement.vehicle
+                    )
+                        .populate("driver")
+                        .session(session);
+
+                    if (vehicle) {
+                        if (status === "IN PROGRESS") {
+                            vehicle.status = "ON TRIP";
+                            await vehicle.save({ session });
+
+                            if (vehicle.driver) {
+                                await Driver.findByIdAndUpdate(
+                                    vehicle.driver._id,
+                                    { status: "ASSIGNED" },
+                                    { session }
+                                );
+                            }
+                        }
+
+                        if (newlyCompleted) {
+                            vehicle.status = "AVAILABLE";
+                            await vehicle.save({ session });
+
+                            if (vehicle.driver) {
+                                await Driver.findByIdAndUpdate(
+                                    vehicle.driver._id,
+                                    { status: "AVAILABLE" },
+                                    { session }
+                                );
+                            }
+                        }
+                    }
+                }
+            });
 
 
             /* GET UPDATED PROCUREMENT */
 
             const updatedProcurement =
                 await Procurement.findById(
-                    procurement._id
+                    req.params.id
                 )
                     .populate(
                         "products.productId",
@@ -526,12 +505,16 @@ router.patch(
                 error
             );
 
-            res.status(500).json({
+            res.status(error.statusCode || 500).json({
                 message:
                     "Failed to update procurement status",
                 error: error.message
             });
 
+        } finally {
+            if (session) {
+                await session.endSession();
+            }
         }
     }
 );
