@@ -3,6 +3,7 @@ import { Routes, Route, NavLink, useNavigate } from "react-router-dom";
 import CustomerDashboard from "./CustomerDashboard";
 import CustomerOrders from "./CustomerOrders";
 import Footer from "./Footer"; // Make sure you created Footer.jsx in src/
+import ShoppingAssistant from "./ShoppingAssistant";
 
 export default function CustomerLayout() {
     const navigate = useNavigate();
@@ -37,7 +38,9 @@ export default function CustomerLayout() {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '24px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', background: '#f4f7f5', padding: '8px 16px', borderRadius: '20px', fontSize: '14px', fontWeight: '700', color: 'var(--text)' }}>
                         <span>🛒 Cart</span>
-                        <span style={{ background: 'var(--green)', color: 'white', padding: '2px 8px', borderRadius: '10px', fontSize: '12px' }}>{cart.length}</span>
+                        <span style={{ background: 'var(--green)', color: 'white', padding: '2px 8px', borderRadius: '10px', fontSize: '12px' }}>
+                            {cart.reduce((total, item) => total + Number(item.qty || 0), 0)}
+                        </span>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '16px', borderLeft: '1px solid var(--border)', paddingLeft: '24px' }}>
                         <span style={{ fontSize: '14px', fontWeight: '600' }}>Hi, {user?.name || "Customer"}</span>
@@ -56,6 +59,7 @@ export default function CustomerLayout() {
 
             {/* GLOBAL FOOTER */}
             <Footer />
+            <ShoppingAssistant />
 
         </div>
     );

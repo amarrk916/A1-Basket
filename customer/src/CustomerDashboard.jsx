@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { apiRequest } from "./api/client";
 
 // Helper to load Razorpay Script dynamically
@@ -24,26 +24,58 @@ export default function CustomerDashboard({ cart, setCart }) {
     const [address, setAddress] = useState("");
     const [paymentMethod, setPaymentMethod] = useState("COD");
     const [placingOrder, setPlacingOrder] = useState(false);
+    const [search, setSearch] = useState("");
+    const [selectedCategory, setSelectedCategory] = useState("All");
 
     useEffect(() => {
         const fetchProducts = async () => {
             try {
                 const data = await apiRequest("/products"); 
-                setProducts(data); 
+                if (!Array.isArray(data)) {
+                    throw new Error("The shop returned invalid product data.");
+                }
+                setProducts(data);
                 setLoading(false);
             } catch (err) {
                 console.error("Error fetching products:", err);
-                setError("Failed to load products. Please try again later.");
+                setError(err.message || "Failed to load products. Please try again later.");
                 setLoading(false);
             }
         };
         fetchProducts();
     }, []);
 
+    const categories = useMemo(
+        () => [...new Set(products.map((product) => product.category?.trim()).filter(Boolean))]
+            .sort((left, right) => left.localeCompare(right)),
+        [products]
+    );
+
+    const filteredProducts = useMemo(() => {
+        const searchTerm = search.trim().toLowerCase();
+        return products.filter((product) => {
+            const matchesSearch = !searchTerm ||
+                product.name?.toLowerCase().includes(searchTerm) ||
+                product.productId?.toLowerCase().includes(searchTerm) ||
+                product.category?.toLowerCase().includes(searchTerm);
+            const matchesCategory =
+                selectedCategory === "All" || product.category === selectedCategory;
+            return matchesSearch && matchesCategory;
+        });
+    }, [products, search, selectedCategory]);
+
     const addToCart = (product) => {
         setCart((prev) => {
+            const availableQuantity = Number(product.quantity);
+            if (!Number.isFinite(availableQuantity) || availableQuantity <= 0) {
+                return prev;
+            }
+
             const existing = prev.find(item => item._id === product._id);
             if (existing) {
+                if (existing.qty >= availableQuantity) {
+                    return prev;
+                }
                 return prev.map(item => item._id === product._id ? { ...item, qty: item.qty + 1 } : item);
             }
             return [...prev, { ...product, qty: 1 }];
@@ -182,14 +214,54 @@ export default function CustomerDashboard({ cart, setCart }) {
                 )}
             </div>
 
+            <div className="shop-catalog-toolbar">
+                <label className="shop-search">
+                    <span aria-hidden="true">⌕</span>
+                    <input
+                        type="search"
+                        value={search}
+                        onChange={(event) => setSearch(event.target.value)}
+                        placeholder="Search products, categories, or product ID"
+                        aria-label="Search products"
+                    />
+                </label>
+                <label className="shop-category-filter">
+                    <span>Category</span>
+                    <select
+                        value={selectedCategory}
+                        onChange={(event) => setSelectedCategory(event.target.value)}
+                        aria-label="Filter by category"
+                    >
+                        <option value="All">All categories</option>
+                        {categories.map((item) => (
+                            <option key={item} value={item}>{item}</option>
+                        ))}
+                    </select>
+                </label>
+                <span className="shop-results-count">
+                    {filteredProducts.length} of {products.length} products
+                </span>
+            </div>
+
             {products.length === 0 ? (
                 <div style={{ padding: '50px', textAlign: 'center', background: 'white', borderRadius: '16px', border: '1px solid var(--border)' }}>
-                    <h3 style={{ margin: '0 0 10px', color: 'var(--text-light)' }}>No products found</h3>
-                    <p style={{ margin: 0, color: 'var(--text-light)' }}>Your database might be empty.</p>
+                    <h3 style={{ margin: '0 0 10px', color: 'var(--text-light)' }}>The shop catalog is empty</h3>
+                    <p style={{ margin: 0, color: 'var(--text-light)' }}>Products added to store inventory will appear here.</p>
+                </div>
+            ) : filteredProducts.length === 0 ? (
+                <div style={{ padding: '50px', textAlign: 'center', background: 'white', borderRadius: '16px', border: '1px solid var(--border)' }}>
+                    <h3 style={{ margin: '0 0 10px', color: 'var(--text-light)' }}>No matching products</h3>
+                    <p style={{ margin: 0, color: 'var(--text-light)' }}>Try a different search or category.</p>
                 </div>
             ) : (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '24px' }}>
-                    {products.map(product => (
+                    {filteredProducts.map(product => {
+                        const stock = Number(product.quantity) || 0;
+                        const cartQuantity = cart.find((item) => item._id === product._id)?.qty || 0;
+                        const isOutOfStock = stock <= 0;
+                        const cartAtStockLimit = cartQuantity >= stock;
+
+                        return (
                         <div key={product._id} style={{ background: 'white', borderRadius: '16px', border: '1px solid var(--border)', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
                             
                             <div style={{ height: '220px', width: '100%', background: '#f4f7f5', overflow: 'hidden' }}>
@@ -208,16 +280,33 @@ export default function CustomerDashboard({ cart, setCart }) {
                                 <div>
                                     <h3 style={{ margin: '0 0 6px', fontSize: '16px', fontWeight: '700', color: 'var(--text)' }}>{product.name}</h3>
                                     <p style={{ margin: '0 0 16px', fontSize: '13px', color: 'var(--text-light)' }}>{product.category || "General"}</p>
+                                    <span className={`product-stock-badge${isOutOfStock ? " unavailable" : ""}`}>
+                                        {isOutOfStock ? "Out of stock" : `${stock} in stock`}
+                                    </span>
                                 </div>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                     <span style={{ fontSize: '20px', fontWeight: '800', color: 'var(--green)' }}>₹{product.price}</span>
-                                    <button onClick={() => addToCart(product)} style={{ background: '#e8f5ed', color: 'var(--green)', border: 'none', padding: '8px 16px', borderRadius: '8px', fontWeight: '700', cursor: 'pointer', fontSize: '13px' }}>
-                                        + Add
+                                    <button
+                                        onClick={() => addToCart(product)}
+                                        disabled={isOutOfStock || cartAtStockLimit}
+                                        style={{
+                                            background: isOutOfStock || cartAtStockLimit ? '#f0f1f0' : '#e8f5ed',
+                                            color: isOutOfStock || cartAtStockLimit ? '#79817c' : 'var(--green)',
+                                            border: 'none',
+                                            padding: '8px 16px',
+                                            borderRadius: '8px',
+                                            fontWeight: '700',
+                                            cursor: isOutOfStock || cartAtStockLimit ? 'not-allowed' : 'pointer',
+                                            fontSize: '13px'
+                                        }}
+                                    >
+                                        {isOutOfStock ? "Unavailable" : cartAtStockLimit ? "Stock limit reached" : "+ Add"}
                                     </button>
                                 </div>
                             </div>
                         </div>
-                    ))}
+                        );
+                    })}
                 </div>
             )}
 

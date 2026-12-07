@@ -62,6 +62,10 @@ app.use("/api/drivers", driverRoutes);
 const gpsRoutes = require("./routes/gpsRoutes");
 app.use("/api/gps", gpsRoutes);
 
+// Customer shopping assistant
+const chatRoutes = require("./routes/chatRoutes");
+app.use("/api/chat", chatRoutes);
+
 // Payment routes
 const paymentRoutes = require("./routes/paymentRoutes");
 app.use("/api/payment", paymentRoutes);
