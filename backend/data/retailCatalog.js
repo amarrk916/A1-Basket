@@ -129,13 +129,45 @@ module.exports = [
     { name: "Red Label Tea (250g)", category: "Beverages", price: 140, quantity: 40, minimumStock: 10, image: pexelsPhoto(6087517) },
     { name: "Nescafe Classic Coffee (50g)", category: "Beverages", price: 160, quantity: 25, minimumStock: 8, image: pexelsPhoto(6781594) },
     { name: "Dove Beauty Bathing Bar", category: "Personal Care", price: 65, quantity: 50, minimumStock: 15, image: pexelsPhoto(6690839) },
-    { name: "Colgate Strong Teeth (200g)", category: "Personal Care", price: 95, quantity: 40, minimumStock: 12, image: pexelsPhoto(6322805) },
+    {
+        name: "Colgate Strong Teeth (200g)",
+        category: "Personal Care",
+        price: 95,
+        quantity: 40,
+        minimumStock: 12,
+        image: "/product-images/toothpaste.svg",
+        imageFit: "contain"
+    },
     { name: "Head & Shoulders Shampoo (200ml)", category: "Personal Care", price: 190, quantity: 25, minimumStock: 8, image: pexelsPhoto(13516802) },
-    { name: "Dettol Original Handwash (200ml)", category: "Personal Care", price: 75, quantity: 35, minimumStock: 10, image: pexelsPhoto(4108116) },
+    {
+        name: "Dettol Original Handwash (200ml)",
+        category: "Personal Care",
+        price: 75,
+        quantity: 35,
+        minimumStock: 10,
+        image: "/product-images/handwash.svg",
+        imageFit: "contain"
+    },
     { name: "Gillette Guard Razor", category: "Personal Care", price: 35, quantity: 40, minimumStock: 15, image: pexelsPhoto(36175147) },
     { name: "Surf Excel Easy Wash (1kg)", category: "Household", price: 130, quantity: 30, minimumStock: 10, image: pexelsPhoto(5217898) },
-    { name: "Vim Dishwash Liquid (500ml)", category: "Household", price: 110, quantity: 25, minimumStock: 8, image: pexelsPhoto(7351645) },
-    { name: "Harpic Toilet Cleaner (500ml)", category: "Household", price: 90, quantity: 20, minimumStock: 8, image: pexelsPhoto(4239090) },
+    {
+        name: "Vim Dishwash Liquid (500ml)",
+        category: "Household",
+        price: 110,
+        quantity: 25,
+        minimumStock: 8,
+        image: "/product-images/dishwash-liquid.svg",
+        imageFit: "contain"
+    },
+    {
+        name: "Harpic Toilet Cleaner (500ml)",
+        category: "Household",
+        price: 90,
+        quantity: 20,
+        minimumStock: 8,
+        image: "/product-images/harpic-toilet-cleaner.svg",
+        imageFit: "contain"
+    },
     {
         name: "Good Knight Gold Flash Refill",
         category: "Household",

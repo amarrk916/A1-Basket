@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="220" viewBox="0 0 320 220" role="img" aria-labelledby="title description">
+  <title id="title">Toilet cleaner bottle illustration</title>
+  <desc id="description">A toilet cleaner bottle beside a clean toilet bowl icon.</desc>
+  <rect width="320" height="220" rx="18" fill="#f1f6fb"/>
+  <path d="M197 67h75v57c0 31-20 53-48 53h-16c-14 0-24-9-24-23V94c0-15 5-23 13-27Z" fill="#fff" stroke="#b8cadb" stroke-width="4"/>
+  <path d="M213 150c18-8 39-8 57 0-7 16-21 25-39 25h-12c-7 0-11-7-6-13Z" fill="#b9e2f5"/>
+  <path d="M202 68v-9h65v11" fill="none" stroke="#b8cadb" stroke-width="4"/>
+  <path d="M225 93v-7m20 7v-7" stroke="#8ba7bd" stroke-linecap="round" stroke-width="4"/>
+  <path d="M50 53h23V34h43v19h20l13 17v19l-15 15-5 75H61l-7-75-16-15V70Z" fill="#e52b36" stroke="#b91520" stroke-linejoin="round" stroke-width="4"/>
+  <path d="M73 36h43v22H73z" fill="#f8f8f8" stroke="#b91520" stroke-width="3"/>
+  <rect x="57" y="95" width="81" height="48" rx="5" fill="#fff"/>
+  <path d="M65 107h65" stroke="#e52b36" stroke-width="5"/>
+  <text x="97" y="124" fill="#27384a" font-family="Arial, sans-serif" font-size="10" font-weight="700" text-anchor="middle">TOILET</text>
+  <text x="97" y="137" fill="#27384a" font-family="Arial, sans-serif" font-size="10" font-weight="700" text-anchor="middle">CLEANER</text>
+  <path d="m177 49 3 7 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1z" fill="#f3c94f"/>
+</svg>

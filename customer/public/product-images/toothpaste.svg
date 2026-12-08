@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="220" viewBox="0 0 320 220" role="img" aria-labelledby="title description">
+  <title id="title">Toothpaste illustration</title>
+  <desc id="description">A toothpaste tube beside a toothbrush.</desc>
+  <rect width="320" height="220" rx="18" fill="#eff5fb"/>
+  <path d="M78 62h138l-16 96H94Z" fill="#fff" stroke="#6288b2" stroke-linejoin="round" stroke-width="4"/>
+  <path d="M78 62h138l-5 27H82Z" fill="#3975b7"/>
+  <rect x="99" y="106" width="99" height="34" rx="6" fill="#dcecf8"/>
+  <text x="148" y="120" fill="#31577e" font-family="Arial, sans-serif" font-size="11" font-weight="700" text-anchor="middle">TOOTHPASTE</text>
+  <path d="M126 136h45" stroke="#3975b7" stroke-width="3"/>
+  <path d="M103 158h87v18H103z" fill="#c7d7e8" stroke="#6288b2" stroke-width="3"/>
+  <path d="M232 72v87m-10 0h20m-16-7h12m-12-7h12m-12-7h12" stroke="#5d7f9f" stroke-linecap="round" stroke-width="4"/>
+  <path d="M232 64h12v17h-12z" fill="#e9f2f8" stroke="#5d7f9f" stroke-width="3"/>
+  <path d="M256 58c-8 6-8 13 0 19 8-6 8-13 0-19z" fill="#a8d7f0"/>
+</svg>
