@@ -243,9 +243,7 @@ export default function CustomerDashboard({ cart, setCart }) {
                 </span>
             </div>
             <p className="catalog-image-note">
-                Images are illustrative unless an exact packshot is shown. Packshots link to their source and{" "}
-                <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noreferrer">CC BY-SA 3.0</a>{" "}
-                license; other photos are from{" "}
+                Images may be illustrative. Photo credits and licenses are shown when required; stock photos are from{" "}
                 <a href="https://www.pexels.com/license/" target="_blank" rel="noreferrer">Pexels</a>.
             </p>
 

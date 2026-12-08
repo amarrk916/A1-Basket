@@ -15,7 +15,7 @@ test("retail catalog contains 50 uniquely named, orderable products with valid i
         assert.ok(Number.isInteger(item.minimumStock) && item.minimumStock >= 0);
         assert.ok(
             item.image === "" ||
-            /^\/product-images\/[a-z0-9-]+\.svg$/.test(item.image) ||
+            /^\/product-images\/[a-z0-9-]+\.(svg|png)$/.test(item.image) ||
             /^https:\/\/images\.(pexels\.com\/photos\/\d+|openfoodfacts\.org\/images\/products\/)/.test(item.image),
             `${item.name} must use a supported photo URL or the no-photo fallback`
         );

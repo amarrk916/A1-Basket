@@ -145,7 +145,7 @@ module.exports = [
         price: 75,
         quantity: 35,
         minimumStock: 10,
-        image: "/product-images/handwash.svg",
+        image: "/product-images/dettol-handwash.png",
         imageFit: "contain"
     },
     { name: "Gillette Guard Razor", category: "Personal Care", price: 35, quantity: 40, minimumStock: 15, image: pexelsPhoto(36175147) },
@@ -156,7 +156,7 @@ module.exports = [
         price: 110,
         quantity: 25,
         minimumStock: 8,
-        image: "/product-images/dishwash-liquid.svg",
+        image: "/product-images/vim-dishwash-liquid.png",
         imageFit: "contain"
     },
     {
@@ -165,7 +165,7 @@ module.exports = [
         price: 90,
         quantity: 20,
         minimumStock: 8,
-        image: "/product-images/harpic-toilet-cleaner.svg",
+        image: "/product-images/harpic-toilet-cleaner.png",
         imageFit: "contain"
     },
     {
@@ -174,7 +174,7 @@ module.exports = [
         price: 75,
         quantity: 40,
         minimumStock: 15,
-        image: "/product-images/good-knight-refill.svg",
+        image: "/product-images/good-knight-gold-flash.png",
         imageFit: "contain"
     },
     { name: "Organic Honey (500g)", category: "Groceries", price: 280, quantity: 15, minimumStock: 5, image: pexelsPhoto(4921856) },
