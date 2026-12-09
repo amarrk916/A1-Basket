@@ -10,9 +10,13 @@ export default function CustomerLogin() {
     const initializedRef = useRef(false);
     const navigate = useNavigate();
     const { isAuthenticated, login } = useCustomerAuth();
-    const [error, setError] = useState(
-        GOOGLE_CLIENT_ID ? "" : "Google sign-in is not configured for this store yet."
-    );
+    const [mode, setMode] = useState("login");
+    const [formData, setFormData] = useState({
+        name: "",
+        email: "",
+        password: ""
+    });
+    const [error, setError] = useState("");
     const [signingIn, setSigningIn] = useState(false);
 
     useEffect(() => {
@@ -99,6 +103,42 @@ export default function CustomerLogin() {
         };
     }, [login, navigate]);
 
+    const handleSubmit = async (event) => {
+        event.preventDefault();
+        setSigningIn(true);
+        setError("");
+
+        try {
+            const endpoint = mode === "register" ? "register" : "login";
+            const response = await fetch(`${API_BASE_URL}/auth/${endpoint}`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    ...formData,
+                    name: formData.name.trim(),
+                    email: formData.email.trim()
+                })
+            });
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.message || "Unable to sign in.");
+            }
+
+            login(data);
+            navigate("/", { replace: true });
+        } catch (requestError) {
+            setError(requestError.message || "Unable to sign in. Please try again.");
+        } finally {
+            setSigningIn(false);
+        }
+    };
+
+    const changeMode = (nextMode) => {
+        setMode(nextMode);
+        setError("");
+    };
+
     if (isAuthenticated) {
         return <Navigate to="/" replace />;
     }
@@ -139,20 +179,99 @@ export default function CustomerLogin() {
                 </section>
 
                 <section className="customer-login-card">
-                    <p className="customer-login-panel-kicker">MEMBER SIGN IN</p>
-                    <h2>Welcome to your fresh start.</h2>
-                    <p className="customer-login-description">
-                        Sign in with Google to shop and keep all your orders in one place.
+                    <p className="customer-login-panel-kicker">
+                        {mode === "register" ? "CREATE YOUR ACCOUNT" : "MEMBER SIGN IN"}
                     </p>
-                    <div className="google-signin-button" ref={buttonRef} />
-                    {signingIn && <p className="customer-login-status">Signing you in…</p>}
-                    {error && <p className="customer-login-error" role="alert">{error}</p>}
+                    <h2>{mode === "register" ? "Join the A1 Basket family." : "Welcome to your fresh start."}</h2>
+                    <p className="customer-login-description">
+                        {mode === "register"
+                            ? "Create an account to shop and keep all your orders in one place."
+                            : "Sign in to shop and keep all your orders in one place."}
+                    </p>
+
+                    <form className="customer-auth-form" onSubmit={handleSubmit}>
+                        {mode === "register" && (
+                            <label>
+                                Full name
+                                <input
+                                    type="text"
+                                    name="name"
+                                    autoComplete="name"
+                                    value={formData.name}
+                                    onChange={(event) => setFormData((current) => ({
+                                        ...current,
+                                        name: event.target.value
+                                    }))}
+                                    required
+                                    maxLength={100}
+                                    disabled={signingIn}
+                                />
+                            </label>
+                        )}
+                        <label>
+                            Email address
+                            <input
+                                type="email"
+                                name="email"
+                                autoComplete="email"
+                                value={formData.email}
+                                onChange={(event) => setFormData((current) => ({
+                                    ...current,
+                                    email: event.target.value
+                                }))}
+                                required
+                                disabled={signingIn}
+                            />
+                        </label>
+                        <label>
+                            Password
+                            <input
+                                type="password"
+                                name="password"
+                                autoComplete={mode === "register" ? "new-password" : "current-password"}
+                                value={formData.password}
+                                onChange={(event) => setFormData((current) => ({
+                                    ...current,
+                                    password: event.target.value
+                                }))}
+                                required
+                                minLength={mode === "register" ? 8 : undefined}
+                                disabled={signingIn}
+                            />
+                        </label>
+                        {error && <p className="customer-login-error" role="alert">{error}</p>}
+                        {signingIn && <p className="customer-login-status">Signing you in…</p>}
+                        <button className="customer-auth-submit" type="submit" disabled={signingIn}>
+                            {signingIn
+                                ? (mode === "register" ? "Creating account…" : "Signing in…")
+                                : (mode === "register" ? "Create account" : "Sign in")}
+                        </button>
+                    </form>
+
+                    <p className="customer-auth-switch">
+                        {mode === "register" ? "Already have an account?" : "New to A1 Basket?"}
+                        {" "}
+                        <button
+                            type="button"
+                            onClick={() => changeMode(mode === "register" ? "login" : "register")}
+                            disabled={signingIn}
+                        >
+                            {mode === "register" ? "Sign in" : "Create an account"}
+                        </button>
+                    </p>
+
+                    {GOOGLE_CLIENT_ID && (
+                        <>
+                            <div className="customer-auth-divider"><span>or continue with Google</span></div>
+                            <div className="google-signin-button" ref={buttonRef} />
+                        </>
+                    )}
                     <div className="customer-login-note">
                         <span aria-hidden="true">✓</span>
-                        <p>Secure sign-in with Google. No new password to remember.</p>
+                        <p>Your password is securely hashed before it is stored.</p>
                     </div>
                     <p className="customer-login-privacy">
-                        Your Google account is used only to sign you in.
+                        Never share your password or payment details.
                     </p>
                 </section>
             </div>

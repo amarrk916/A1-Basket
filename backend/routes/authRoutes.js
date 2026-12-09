@@ -99,16 +99,26 @@ router.post("/login", async (req, res) => {
 router.post("/register", async (req, res) => {
     try {
         const { name, email, password } = req.body;
+        const normalizedName = typeof name === "string" ? name.trim() : "";
+        const normalizedEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
 
-        if (!name || !email || !password) {
-            return res.status(400).json({ message: "Name, email, and password are required." });
+        if (!normalizedName || !normalizedEmail || typeof password !== "string") {
+            return res.status(400).json({
+                message: "Name, email, and password are required."
+            });
+        }
+
+        if (password.length < 8) {
+            return res.status(400).json({
+                message: "Password must be at least 8 characters."
+            });
         }
 
         if (!process.env.JWT_SECRET) {
             return res.status(500).json({ message: "Authentication is not configured." });
         }
 
-        const existingUser = await User.findOne({ email: email.trim().toLowerCase() });
+        const existingUser = await User.findOne({ email: normalizedEmail });
         if (existingUser) {
             return res.status(400).json({ message: "Email is already registered." });
         }
@@ -116,8 +126,8 @@ router.post("/register", async (req, res) => {
         const hashedPassword = await bcrypt.hash(password, 10);
 
         const newUser = new User({
-            name: name.trim(),
-            email: email.trim().toLowerCase(),
+            name: normalizedName,
+            email: normalizedEmail,
             password: hashedPassword,
             role: "CUSTOMER",
             isActive: true,
