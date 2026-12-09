@@ -1,16 +1,25 @@
-# React + Vite
+# A1 Basket Customer App
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+## Google sign-in configuration
 
-Currently, two official plugins are available:
+1. Create a Google OAuth **Web application** client ID in Google Cloud Console.
+2. Add the customer site's origins (for example, `http://localhost:5173` and the deployed customer site's origin) to **Authorized JavaScript origins**.
+3. Set the same client ID in the backend deployment as `GOOGLE_CLIENT_ID`.
+4. Create `customer/.env.local` with:
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+   ```env
+   VITE_GOOGLE_CLIENT_ID=your_google_oauth_web_client_id
+   ```
 
-## React Compiler
+5. Add the deployed customer origin to the Google OAuth client before deploying. Rebuild and redeploy the customer app after setting its Vite variable.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+The Google client ID is public configuration; never put the backend JWT secret or other server secrets in a `VITE_` variable. Customer accounts sign in through Google and the backend verifies the ID token.
 
-## Expanding the ESLint configuration
+## Local development
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+```sh
+npm install
+npm run dev
+```
+
+The customer app is a separate Vite project. Run these commands from the `customer` directory.

@@ -7,7 +7,11 @@ const { consumeStock } = require("../utils/inventoryStock");
 const router = express.Router();
 
 // CREATE ORDER
-router.post("/", async (req, res) => {
+router.post(
+    "/",
+    authenticateToken,
+    allowRoles("OWNER", "ADMIN", "CUSTOMER"),
+    async (req, res) => {
     try {
         const { customer, items, totalAmount, paymentStatus, paymentMethod, address, deliveryAddress } = req.body;
         const finalAddress = deliveryAddress || address;
@@ -18,7 +22,12 @@ router.post("/", async (req, res) => {
 
         const order = new Order({
             orderId: `ORD${Date.now()}`,
-            customer: customer || "Guest Customer",
+            customer: req.user.role === "CUSTOMER"
+                ? req.user.name
+                : customer || req.user.name,
+            customerUser: req.user.role === "CUSTOMER"
+                ? req.user.id
+                : null,
             items,
             totalAmount,
             paymentStatus: paymentStatus || "PENDING",
@@ -42,12 +51,16 @@ router.post("/", async (req, res) => {
     } catch (error) {
         res.status(400).json({ message: "Failed to create order", error: error.message });
     }
-});
+    }
+);
 
 // GET ORDERS
 router.get("/", authenticateToken, allowRoles("OWNER", "ADMIN", "CUSTOMER"), async (req, res) => {
     try {
-        const orders = await Order.find()
+        const filter = req.user.role === "CUSTOMER"
+            ? { customerUser: req.user.id }
+            : {};
+        const orders = await Order.find(filter)
             .populate("items.productId")
             .populate("vehicle")
             .sort({ createdAt: -1 });

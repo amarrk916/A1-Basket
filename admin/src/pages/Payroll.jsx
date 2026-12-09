@@ -1,6 +1,8 @@
 import { useEffect, useState, useCallback } from "react";
 import { useAuth } from "../context/AuthContext";
 
+const API_BASE_URL = "https://a1-basket-backend.onrender.com/api";
+
 function Payroll() {
     const { token, logout } = useAuth();
 
@@ -12,9 +14,9 @@ function Payroll() {
     const [formData, setFormData] = useState({
         employeeId: "",
         month: "",
-        allowance: "",
-        deduction: ""
+        allowance: ""
     });
+    const [payrollPreviewState, setPayrollPreviewState] = useState(null);
 
     // Helper for secure API calls
     const apiRequest = useCallback(async (url, options = {}) => {
@@ -40,30 +42,77 @@ function Payroll() {
         return data;
     }, [token, logout]);
 
-    const fetchEmployees = useCallback(async () => {
-        try {
-            const data = await apiRequest("https://a1-basket-backend.onrender.com/api/employees");
-            setEmployees(Array.isArray(data) ? data : []);
-        } catch (error) {
-            console.error("Failed to fetch employees:", error);
-        }
+    useEffect(() => {
+        let isCurrent = true;
+        const employeesRequest = apiRequest(`${API_BASE_URL}/employees`)
+            .then((data) => {
+                if (isCurrent) setEmployees(Array.isArray(data) ? data : []);
+            })
+            .catch((error) => {
+                console.error("Failed to fetch employees:", error);
+            });
+        const payrollsRequest = apiRequest(`${API_BASE_URL}/payroll`)
+            .then((data) => {
+                if (isCurrent) setPayrolls(Array.isArray(data) ? data : []);
+            })
+            .catch((error) => {
+                console.error("Failed to fetch payroll:", error);
+            });
+
+        Promise.all([employeesRequest, payrollsRequest]).finally(() => {
+            if (isCurrent) setLoading(false);
+        });
+
+        return () => {
+            isCurrent = false;
+        };
     }, [apiRequest]);
 
-    const fetchPayrolls = useCallback(async () => {
-        try {
-            const data = await apiRequest("https://a1-basket-backend.onrender.com/api/payroll");
-            setPayrolls(Array.isArray(data) ? data : []);
-        } catch (error) {
-            console.error("Failed to fetch payroll:", error);
-        } finally {
-            setLoading(false);
-        }
-    }, [apiRequest]);
+    const previewKey = formData.employeeId && formData.month
+        ? `${formData.employeeId}:${formData.month}`
+        : "";
+    const currentPreviewState =
+        payrollPreviewState?.key === previewKey ? payrollPreviewState : null;
+    const payrollPreview = currentPreviewState?.preview || null;
+    const previewError = currentPreviewState?.error || "";
+    const previewLoading = Boolean(previewKey && !currentPreviewState);
 
     useEffect(() => {
-        fetchEmployees();
-        fetchPayrolls();
-    }, [fetchEmployees, fetchPayrolls]);
+        if (!formData.employeeId || !formData.month) {
+            return undefined;
+        }
+
+        let isCurrent = true;
+
+        const query = new URLSearchParams({
+            employeeId: formData.employeeId,
+            month: formData.month
+        });
+
+        apiRequest(`${API_BASE_URL}/payroll/preview?${query}`)
+            .then((preview) => {
+                if (isCurrent) {
+                    setPayrollPreviewState({
+                        key: previewKey,
+                        preview,
+                        error: ""
+                    });
+                }
+            })
+            .catch((error) => {
+                if (isCurrent) {
+                    setPayrollPreviewState({
+                        key: previewKey,
+                        preview: null,
+                        error: error.message || "Could not calculate payroll."
+                    });
+                }
+            });
+
+        return () => {
+            isCurrent = false;
+        };
+    }, [apiRequest, formData.employeeId, formData.month, previewKey]);
 
     const handleChange = (e) => {
         setFormData({
@@ -78,14 +127,24 @@ function Payroll() {
 
     const basicSalary = selectedEmployee ? Number(selectedEmployee.salary) : 0;
     const allowance = Number(formData.allowance || 0);
-    const deduction = Number(formData.deduction || 0);
-    const netSalary = basicSalary + allowance - deduction;
+    const currentPayrollPreview =
+        payrollPreview?.employee?._id === formData.employeeId &&
+        payrollPreview?.month === formData.month
+            ? payrollPreview
+            : null;
+    const attendanceDeduction = Number(currentPayrollPreview?.deduction || 0);
+    const netSalary = basicSalary + allowance - attendanceDeduction;
 
     const createPayroll = async (e) => {
         e.preventDefault();
 
         if (!formData.employeeId || !formData.month) {
             alert("Please select an employee and month.");
+            return;
+        }
+
+        if (!currentPayrollPreview || previewLoading) {
+            alert("Wait for the attendance calculation to finish.");
             return;
         }
 
@@ -97,19 +156,18 @@ function Payroll() {
         try {
             setSaving(true);
 
-            const data = await apiRequest("https://a1-basket-backend.onrender.com/api/payroll", {
+            const data = await apiRequest(`${API_BASE_URL}/payroll`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     employeeId: formData.employeeId,
                     month: formData.month,
-                    allowance: allowance,
-                    deduction: deduction
+                    allowance
                 })
             });
 
             setPayrolls((current) => [data, ...current]);
-            setFormData({ employeeId: "", month: "", allowance: "", deduction: "" });
+            setFormData({ employeeId: "", month: "", allowance: "" });
             alert("Payroll record created successfully!");
 
         } catch (error) {
@@ -122,7 +180,7 @@ function Payroll() {
 
     const markAsPaid = async (payroll) => {
         try {
-            const data = await apiRequest(`https://a1-basket-backend.onrender.com/api/payroll/${payroll._id}/pay`, {
+            const data = await apiRequest(`${API_BASE_URL}/payroll/${payroll._id}/pay`, {
                 method: "PATCH"
             });
 
@@ -209,7 +267,7 @@ function Payroll() {
                     </div>
 
                     <form onSubmit={createPayroll} style={{ padding: '24px' }}>
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '20px', marginBottom: '24px' }}>
+                        <div className="payroll-form-grid">
                             
                             <div>
                                 <label style={{ display: 'block', marginBottom: '8px', fontSize: '12px', fontWeight: '700', color: '#59675f' }}>Employee *</label>
@@ -234,29 +292,44 @@ function Payroll() {
                             </div>
 
                             <div>
-                                <label style={{ display: 'block', marginBottom: '8px', fontSize: '12px', fontWeight: '700', color: '#59675f' }}>Allowance (₹)</label>
+                                <label style={{ display: 'block', marginBottom: '8px', fontSize: '12px', fontWeight: '700', color: '#59675f' }}>Extra Pay (Optional, ₹)</label>
                                 <input type="number" name="allowance" min="0" placeholder="0" value={formData.allowance} onChange={handleChange} />
-                            </div>
-
-                            <div>
-                                <label style={{ display: 'block', marginBottom: '8px', fontSize: '12px', fontWeight: '700', color: '#59675f' }}>Deduction (₹)</label>
-                                <input type="number" name="deduction" min="0" placeholder="0" value={formData.deduction} onChange={handleChange} />
+                                <small className="payroll-field-help">Overtime is tracked; enter any extra pay you approve.</small>
                             </div>
 
                             <div>
                                 <label style={{ display: 'block', marginBottom: '8px', fontSize: '12px', fontWeight: '700', color: 'var(--green)' }}>Net Salary</label>
-                                <input 
-                                    type="text" 
-                                    value={`₹${netSalary.toLocaleString("en-IN")}`} 
-                                    readOnly 
-                                    style={{ background: '#e5f5ed', color: 'var(--green)', fontWeight: '800', fontSize: '16px', border: '1px solid #c9efdc' }} 
+                                <input
+                                    type="text"
+                                    value={`₹${netSalary.toLocaleString("en-IN")}`}
+                                    readOnly
+                                    style={{ background: '#e5f5ed', color: 'var(--green)', fontWeight: '800', fontSize: '16px', border: '1px solid #c9efdc' }}
                                 />
                             </div>
 
                         </div>
 
+                        {formData.employeeId && formData.month && (
+                            <div className="payroll-preview" aria-live="polite">
+                                {previewLoading ? (
+                                    <p>Calculating attendance…</p>
+                                ) : previewError ? (
+                                    <p className="payroll-preview-error" role="alert">{previewError}</p>
+                                ) : currentPayrollPreview ? (
+                                    <>
+                                        <div><span>Hours worked</span><strong>{currentPayrollPreview.workedHours.toFixed(2)} / {currentPayrollPreview.expectedHours}</strong></div>
+                                        <div><span>Exempt hours</span><strong>{currentPayrollPreview.exemptHours}</strong></div>
+                                        <div><span>Deductible shortfall</span><strong>{currentPayrollPreview.deductionHours.toFixed(2)} hrs</strong></div>
+                                        <div><span>Attendance deduction</span><strong>₹{currentPayrollPreview.deduction.toLocaleString("en-IN")}</strong></div>
+                                        <div><span>Overtime (manual extra pay)</span><strong>{currentPayrollPreview.overtimeHours.toFixed(2)} hrs</strong></div>
+                                    </>
+                                ) : null}
+                                <small>240 hours expected per calendar month; the first 16 shortfall hours are exempt. Extra pay is only added if you enter it.</small>
+                            </div>
+                        )}
+
                         <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                            <button type="submit" className="primary-button" style={{ height: '44px' }} disabled={saving}>
+                            <button type="submit" className="primary-button" style={{ height: '44px' }} disabled={saving || previewLoading || !currentPayrollPreview}>
                                 {saving ? "Creating..." : "Create Payroll"}
                             </button>
                         </div>
@@ -290,6 +363,8 @@ function Payroll() {
                                         <th>ALLOWANCE</th>
                                         <th>DEDUCTION</th>
                                         <th>NET SALARY</th>
+                                        <th>HOURS</th>
+                                        <th>OVERTIME</th>
                                         <th>STATUS</th>
                                         <th>ACTION</th>
                                     </tr>
@@ -318,6 +393,8 @@ function Payroll() {
                                             <td style={{ fontWeight: '800', color: 'var(--text)' }}>
                                                 ₹{Number(payroll.netSalary).toLocaleString("en-IN")}
                                             </td>
+                                            <td>{Number(payroll.workedHours || 0).toFixed(2)} / {Number(payroll.expectedHours || 240)}</td>
+                                            <td>{Number(payroll.overtimeHours || 0).toFixed(2)} hrs</td>
                                             <td>
                                                 <span className={`status-badge ${payroll.paymentStatus === "PAID" ? "success" : "warning"}`}>
                                                     {payroll.paymentStatus}

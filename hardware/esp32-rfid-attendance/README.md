@@ -25,14 +25,17 @@ ESP32-C3; GPIO 22 is not available on this chip. The sketch sets these pins in
 
 1. Install the ESP32 board support and the **MFRC522** library in Arduino IDE.
 2. Open `esp32-rfid-attendance.ino` and set `WIFI_SSID` and `WIFI_PASSWORD`.
+   ESP32-C3 supports 2.4 GHz Wi-Fi only; use a visible 2.4 GHz network.
 3. Generate a long random device key. Set it as `RFID_DEVICE_API_KEY` in the
    Render backend environment, and set the same value in the sketch's
    `DEVICE_API_KEY`. Never commit the real key.
 4. Add the HTTPS root CA certificate for `a1-basket-backend.onrender.com` to
    `ROOT_CA_CERTIFICATE`. Certificate verification is required; the sketch
    will not send scans without it.
-5. Upload the sketch and open Serial Monitor at 115200 baud. Scan a card and
-   copy its UID from the monitor.
+5. Upload the sketch and open Serial Monitor at 115200 baud. The sketch
+   synchronizes its clock before making HTTPS requests and prints Wi-Fi
+   diagnostics if it cannot connect. Scan a card and copy its UID from the
+   monitor.
 6. In the admin **Employees** page, save that UID to the matching employee.
    The UID accepts MFRC522 4-, 7-, and 10-byte cards.
 7. Scan the card again. The API response in Serial Monitor should report

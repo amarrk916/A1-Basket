@@ -292,7 +292,7 @@ function Employees() {
                         </div>
 
                         <form onSubmit={handleSubmit} style={{ padding: '24px' }}>
-                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', marginBottom: '24px' }}>
+                            <div className="employee-form-grid">
                                 <div>
                                     <label style={{ display: 'block', marginBottom: '8px', fontSize: '12px', fontWeight: '700', color: '#59675f' }}>Employee Name *</label>
                                     <input type="text" name="name" placeholder="Enter full name" value={formData.name} onChange={handleChange} required />

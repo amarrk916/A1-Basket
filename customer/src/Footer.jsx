@@ -1,41 +1,21 @@
-import React from 'react';
-
 export default function Footer() {
     return (
-        <footer style={{
-            background: 'white',
-            borderTop: '1px solid var(--border)',
-            padding: '40px 40px 20px 40px',
-            marginTop: 'auto', 
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            gap: '20px'
-        }}>
-            <div style={{ textAlign: 'center' }}>
-                <h3 style={{ fontFamily: 'Manrope, sans-serif', fontSize: '20px', margin: '0 0 8px 0', color: 'var(--text)' }}>
-                    AI Basket Store
-                </h3>
-                <p style={{ color: 'var(--text-light)', fontSize: '14px', margin: 0 }}>
-                    Smart shopping, powered by AI. Fresh groceries delivered to your door.
-                </p>
+        <footer className="customer-footer">
+            <div>
+                <div className="customer-footer-brand">
+                    <img src="/a1-basket-logo.png" alt="" />
+                    <span>A1 Basket</span>
+                </div>
+                <p>Fresh groceries, carefully selected and delivered to your door.</p>
             </div>
 
-            <div style={{ display: 'flex', gap: '40px', alignItems: 'center', marginTop: '10px' }}>
-                <div style={{ display: 'flex', gap: '20px' }}>
-                    <a href="#contact" style={{ color: 'var(--text)', textDecoration: 'none', fontSize: '14px', fontWeight: '600' }}>Contact Us</a>
-                    <a href="#privacy" style={{ color: 'var(--text)', textDecoration: 'none', fontSize: '14px', fontWeight: '600' }}>Privacy Policy</a>
-                </div>
-                
-                <div style={{ display: 'flex', gap: '16px', fontSize: '20px' }}>
-                    <a href="https://instagram.com" target="_blank" rel="noreferrer" style={{ textDecoration: 'none' }}>📸</a>
-                    <a href="https://twitter.com" target="_blank" rel="noreferrer" style={{ textDecoration: 'none' }}>🐦</a>
-                    <a href="https://facebook.com" target="_blank" rel="noreferrer" style={{ textDecoration: 'none' }}>📘</a>
-                </div>
-            </div>
+            <nav className="customer-footer-links" aria-label="Footer navigation">
+                <a href="#contact">Contact Us</a>
+                <a href="#privacy">Privacy Policy</a>
+            </nav>
 
-            <div style={{ color: 'var(--text-light)', fontSize: '12px', marginTop: '20px' }}>
-                © {new Date().getFullYear()} AI Basket Store. All rights reserved.
+            <div className="customer-footer-copyright">
+                © {new Date().getFullYear()} A1 Basket. All rights reserved.
             </div>
         </footer>
     );

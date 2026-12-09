@@ -39,6 +39,42 @@ const payrollSchema = new mongoose.Schema(
             min: 0
         },
 
+        workedHours: {
+            type: Number,
+            default: 0,
+            min: 0
+        },
+
+        expectedHours: {
+            type: Number,
+            default: 240,
+            min: 0
+        },
+
+        exemptHours: {
+            type: Number,
+            default: 16,
+            min: 0
+        },
+
+        deductionHours: {
+            type: Number,
+            default: 0,
+            min: 0
+        },
+
+        overtimeHours: {
+            type: Number,
+            default: 0,
+            min: 0
+        },
+
+        hourlyRate: {
+            type: Number,
+            default: 0,
+            min: 0
+        },
+
         netSalary: {
             type: Number,
             required: true,

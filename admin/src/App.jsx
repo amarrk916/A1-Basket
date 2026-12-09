@@ -33,17 +33,11 @@ import "./App.css";
 function Logo() {
     return (
         <div className="brand">
-            <div className="brand-logo">
-                <div className="logo-bars">
-                    <span></span>
-                    <span></span>
-                    <span></span>
-                </div>
-            </div>
+            <img className="brand-image" src="/a1-basket-logo.png" alt="A1 Basket" />
 
             <div className="brand-text">
-                <h1>AI Basket</h1>
-                <span>SMART COMMERCE</span>
+                <h1>A1 Basket</h1>
+                <span>FRESH GROCERIES</span>
             </div>
         </div>
     );

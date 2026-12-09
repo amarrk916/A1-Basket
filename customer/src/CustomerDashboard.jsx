@@ -20,6 +20,7 @@ export default function CustomerDashboard({ cart, setCart }) {
     const [products, setProducts] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
+    const [reloadKey, setReloadKey] = useState(0);
     const [showCheckout, setShowCheckout] = useState(false);
     const [address, setAddress] = useState("");
     const [paymentMethod, setPaymentMethod] = useState("COD");
@@ -28,22 +29,36 @@ export default function CustomerDashboard({ cart, setCart }) {
     const [selectedCategory, setSelectedCategory] = useState("All");
 
     useEffect(() => {
+        let isCurrent = true;
+
         const fetchProducts = async () => {
             try {
-                const data = await apiRequest("/products"); 
+                const data = await apiRequest("/products");
                 if (!Array.isArray(data)) {
                     throw new Error("The shop returned invalid product data.");
                 }
-                setProducts(data);
-                setLoading(false);
+                if (isCurrent) setProducts(data);
             } catch (err) {
                 console.error("Error fetching products:", err);
-                setError(err.message || "Failed to load products. Please try again later.");
-                setLoading(false);
+                if (isCurrent) {
+                    setError(err.message || "Failed to load products. Please try again later.");
+                }
+            } finally {
+                if (isCurrent) setLoading(false);
             }
         };
         fetchProducts();
-    }, []);
+
+        return () => {
+            isCurrent = false;
+        };
+    }, [reloadKey]);
+
+    const retryProductLoad = () => {
+        setError(null);
+        setLoading(true);
+        setReloadKey((current) => current + 1);
+    };
 
     const categories = useMemo(
         () => [...new Set(products.map((product) => product.category?.trim()).filter(Boolean))]
@@ -192,24 +207,72 @@ export default function CustomerDashboard({ cart, setCart }) {
         }
     };
 
-    if (loading) return <div style={{ padding: '50px', textAlign: 'center', color: 'var(--text-light)' }}>Loading catalog from backend...</div>;
-    if (error) return <div style={{ padding: '50px', textAlign: 'center', color: 'red' }}>{error}</div>;
+    if (loading) {
+        return (
+            <div className="shop-state-panel" role="status">
+                <span className="shop-loading-spinner" aria-hidden="true" />
+                <h2>Getting the good stuff ready</h2>
+                <p>Loading today’s fresh picks for you.</p>
+            </div>
+        );
+    }
+
+    if (error) {
+        return (
+            <section className="shop-state-panel" role="alert">
+                <span className="shop-state-icon" aria-hidden="true">!</span>
+                <h2>We couldn’t reach the shop</h2>
+                <p>{error}</p>
+                <button type="button" onClick={retryProductLoad}>Try again</button>
+            </section>
+        );
+    }
 
     return (
-        <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '30px' }}>
+        <div className="shop-page">
+            <section className="shop-hero">
+                <div className="shop-hero-copy">
+                    <p className="shop-hero-kicker">GOOD FOOD, RIGHT AROUND THE CORNER</p>
+                    <h1>Fresh groceries.<br /><span>Happier everyday.</span></h1>
+                    <p className="shop-hero-description">
+                        Discover your daily favourites and get your basket ready in just a few clicks.
+                    </p>
+                    <a className="shop-hero-cta" href="#shop-catalog">
+                        Explore the shop <span aria-hidden="true">↓</span>
+                    </a>
+                    <div className="shop-hero-highlights">
+                        <span>Fresh picks</span>
+                        <span>Easy checkout</span>
+                        <span>Order tracking</span>
+                    </div>
+                </div>
+                <div className="shop-hero-art" aria-hidden="true">
+                    <div className="shop-hero-orbit">
+                        <span>🥬</span>
+                        <span>🍊</span>
+                        <span>🥑</span>
+                    </div>
+                    <div className="shop-hero-logo">
+                        <img src="/a1-basket-logo.png" alt="" />
+                    </div>
+                    <span className="shop-hero-sticker">FRESH<br />DAILY</span>
+                </div>
+            </section>
+
+            <div className="shop-section-heading" id="shop-catalog">
                 <div>
-                    <h2 style={{ fontFamily: 'Manrope, sans-serif', fontSize: '32px', margin: '0 0 10px', letterSpacing: '-1px' }}>Fresh Products</h2>
-                    <p style={{ color: 'var(--text-light)', margin: 0 }}>Add items to your cart and checkout instantly.</p>
+                    <p className="shop-section-kicker">A1 BASKET SELECTION</p>
+                    <h2>Fresh picks for you</h2>
+                    <p>Choose your favourites and build a basket that feels good.</p>
                 </div>
                 
                 {cart.length > 0 && (
-                    <div style={{ background: 'white', padding: '16px 24px', borderRadius: '16px', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: '24px', boxShadow: '0 10px 30px rgba(0,0,0,0.05)' }}>
+                    <div className="shop-cart-summary">
                         <div>
-                            <span style={{ display: 'block', fontSize: '12px', color: 'var(--text-light)', fontWeight: '600' }}>Cart Total</span>
-                            <span style={{ fontSize: '20px', fontWeight: '800', color: 'var(--text)' }}>₹{cartTotal.toFixed(2)}</span>
+                            <span>Cart total</span>
+                            <strong>₹{cartTotal.toFixed(2)}</strong>
                         </div>
-                        <button onClick={() => setShowCheckout(true)} className="primary-button" style={{ height: '44px' }}>Checkout →</button>
+                        <button onClick={() => setShowCheckout(true)} className="primary-button">Checkout <span aria-hidden="true">→</span></button>
                     </div>
                 )}
             </div>
@@ -266,7 +329,7 @@ export default function CustomerDashboard({ cart, setCart }) {
                         const cartAtStockLimit = cartQuantity >= stock;
 
                         return (
-                        <div key={product._id} style={{ background: 'white', borderRadius: '16px', border: '1px solid var(--border)', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+                        <div key={product._id} className="shop-product-card" style={{ background: 'white', borderRadius: '16px', border: '1px solid var(--border)', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
                             
                             <div style={{ height: '220px', width: '100%', background: '#f4f7f5', overflow: 'hidden', position: 'relative' }}>
                                 {product.image && (

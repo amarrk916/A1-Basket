@@ -1,7 +1,10 @@
 const express = require("express");
 const Razorpay = require("razorpay");
 const crypto = require("crypto");
+const { authenticateToken, allowRoles } = require("../middleware/authMiddleware");
 const router = express.Router();
+
+router.use(authenticateToken, allowRoles("CUSTOMER"));
 
 // Initialize Razorpay (Use your test keys from dashboard.razorpay.com)
 const razorpay = new Razorpay({

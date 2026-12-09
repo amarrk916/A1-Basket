@@ -15,6 +15,12 @@ const orderSchema = new mongoose.Schema(
             trim: true
         },
 
+        customerUser: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "User",
+            default: null
+        },
+
         items: [
             {
                 productId: {
